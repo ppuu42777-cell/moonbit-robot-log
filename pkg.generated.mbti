@@ -1,0 +1,139 @@
+// Generated using `moon info`, DON'T EDIT IT
+package "ppuu42777-cell/ros2-log-timeline"
+
+import {
+  "moonbitlang/core/debug",
+}
+
+// Values
+pub fn analyze(ParseResult) -> Report
+
+pub fn analyze_text(String) -> Report
+
+pub fn analyze_with(ParseResult, Options) -> Report
+
+pub fn classify(String) -> Category
+
+pub fn default_options() -> Options
+
+pub fn format_duration_s(Int64) -> String
+
+pub fn format_offset_ms(Int64) -> String
+
+pub fn parse_level(String) -> Level?
+
+pub fn parse_line(String, Int32) -> LogEntry?
+
+pub fn parse_log(String) -> ParseResult
+
+pub fn render_json(Report) -> String
+
+pub fn render_markdown(Report) -> String
+
+pub fn sample_log() -> String
+
+// Errors
+
+// Types and methods
+#derive(Eq, @debug.Debug)
+pub(all) enum Category {
+  EmergencyStop
+  Lidar
+  Camera
+  LocalizationTf
+  Navigation
+  Actuator
+  BatteryPower
+  Communication
+  Sensor
+  Lifecycle
+  Unknown
+}
+pub fn Category::id(Self) -> String
+pub fn Category::label(Self) -> String
+
+pub(all) struct Incident {
+  node : String
+  category : Category
+  start_ms : Int64
+  end_ms : Int64
+  count : Int32
+  max_level : Level
+  first_message : String
+  burst : Bool
+  recovered : Bool
+  recovery_ms : Int64?
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) enum Level {
+  Debug
+  Info
+  Warn
+  Error
+  Fatal
+}
+pub fn Level::name(Self) -> String
+pub fn Level::severity(Self) -> Int32
+
+pub(all) struct LogEntry {
+  line_no : Int32
+  timestamp_ms : Int64
+  level : Level
+  node : String
+  message : String
+  category : Category
+}
+
+pub(all) struct NodeStats {
+  node : String
+  total : Int32
+  warn : Int32
+  error : Int32
+  fatal : Int32
+  first_ms : Int64
+  last_ms : Int64
+}
+
+pub(all) struct Options {
+  merge_window_ms : Int64
+  silence_threshold_ms : Int64
+  burst_min_count : Int32
+}
+
+pub(all) struct ParseResult {
+  entries : Array[LogEntry]
+  total_lines : Int32
+  unparsed_lines : Array[String]
+  continuation_lines : Int32
+}
+
+pub(all) struct Report {
+  total_entries : Int32
+  total_lines : Int32
+  unparsed_count : Int32
+  continuation_lines : Int32
+  start_ms : Int64?
+  end_ms : Int64?
+  duration_ms : Int64
+  debug_count : Int32
+  info_count : Int32
+  warn_count : Int32
+  error_count : Int32
+  fatal_count : Int32
+  faults : Array[LogEntry]
+  incidents : Array[Incident]
+  silence_gaps : Array[SilenceGap]
+  node_stats : Array[NodeStats]
+  category_counts : Array[(Category, Int32)]
+}
+
+pub(all) struct SilenceGap {
+  start_ms : Int64
+  end_ms : Int64
+  duration_ms : Int64
+}
+
+// Type aliases
+
+// Traits

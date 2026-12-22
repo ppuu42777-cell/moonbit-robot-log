@@ -1,0 +1,271 @@
+///|
+/// Rendering stage: `Report` -> Markdown fault-timeline report or JSON.
+/// Both renderers are pure string functions.
+
+///|
+fn pad2(value : Int64) -> String {
+  let s = value.to_string()
+  if s.length() >= 2 {
+    s
+  } else {
+    "0" + s
+  }
+}
+
+///|
+fn pad3(value : Int64) -> String {
+  let s = value.to_string()
+  if s.length() >= 3 {
+    s
+  } else if s.length() == 2 {
+    "0" + s
+  } else {
+    "00" + s
+  }
+}
+
+///|
+/// Format a duration / offset as `+MM:SS.mmm` (hours added when needed),
+/// e.g. `+01:23.450`, `+1:02:03.000`. Negative values get a `-` sign.
+pub fn format_offset_ms(ms : Int64) -> String {
+  let sign = if ms < 0L { "-" } else { "+" }
+  let abs_ms = if ms < 0L { -ms } else { ms }
+  let total_seconds = abs_ms / 1000L
+  let millis = abs_ms % 1000L
+  let hours = total_seconds / 3600L
+  let minutes = total_seconds % 3600L / 60L
+  let seconds = total_seconds % 60L
+  if hours > 0L {
+    "\{sign}\{hours}:\{pad2(minutes)}:\{pad2(seconds)}.\{pad3(millis)}"
+  } else {
+    "\{sign}\{pad2(minutes)}:\{pad2(seconds)}.\{pad3(millis)}"
+  }
+}
+
+///|
+/// Format a plain duration in seconds with one decimal, e.g. `83.5s`.
+pub fn format_duration_s(ms : Int64) -> String {
+  let sign = if ms < 0L { "-" } else { "" }
+  let abs_ms = if ms < 0L { -ms } else { ms }
+  let tenths = (abs_ms + 50L) / 100L
+  "\{sign}\{tenths / 10L}.\{tenths % 10L}s"
+}
+
+///|
+/// Escape text for a Markdown table cell.
+fn md_cell(text : String) -> String {
+  text.replace_all(old="|", new="\\|").replace_all(old="\n", new="<br>")
+}
+
+///|
+/// Truncate long messages for table display (full text stays in JSON).
+fn truncate(text : String, max_len : Int32) -> String {
+  if text.length() <= max_len {
+    text
+  } else {
+    text[:max_len].to_owned() + "…"
+  }
+}
+
+///|
+/// Render the Markdown fault-timeline report.
+pub fn render_markdown(report : Report) -> String {
+  let sb = StringBuilder()
+  let base = report.start_ms.unwrap_or(0L)
+  sb.write_string("# 机器人日志故障时间线报告\n\n")
+  sb.write_string("## 概览\n\n")
+  sb.write_string("| 指标 | 值 |\n|---|---|\n")
+  sb.write_string("| 日志总行数 | \{report.total_lines} |\n")
+  sb.write_string("| 成功解析条目 | \{report.total_entries} |\n")
+  sb.write_string(
+    "| 续行（堆栈/多行消息） | \{report.continuation_lines} |\n",
+  )
+  sb.write_string("| 未解析行 | \{report.unparsed_count} |\n")
+  sb.write_string(
+    "| 日志时长 | \{format_duration_s(report.duration_ms)} |\n",
+  )
+  sb.write_string(
+    "| 故障条目（WARN 及以上） | \{report.faults.length()} |\n",
+  )
+  sb.write_string("| 合并后故障事件 | \{report.incidents.length()} |\n")
+  sb.write_string(
+    "| 静默间隔（>60s 无输出） | \{report.silence_gaps.length()} |\n",
+  )
+  sb.write_string("\n## 级别统计\n\n")
+  sb.write_string("| 级别 | 条数 |\n|---|---|\n")
+  sb.write_string("| DEBUG | \{report.debug_count} |\n")
+  sb.write_string("| INFO | \{report.info_count} |\n")
+  sb.write_string("| WARN | \{report.warn_count} |\n")
+  sb.write_string("| ERROR | \{report.error_count} |\n")
+  sb.write_string("| FATAL | \{report.fatal_count} |\n")
+  sb.write_string("\n## 故障分类\n\n")
+  if report.category_counts.is_empty() {
+    sb.write_string("无故障条目。\n")
+  } else {
+    sb.write_string("| 分类 | 故障条数 |\n|---|---|\n")
+    for (category, count) in report.category_counts {
+      sb.write_string("| \{category.label()} | \{count} |\n")
+    }
+  }
+  sb.write_string("\n## 节点统计（按故障数排序）\n\n")
+  if report.node_stats.is_empty() {
+    sb.write_string("无节点数据。\n")
+  } else {
+    sb.write_string("| 节点 | 总条数 | WARN | ERROR | FATAL |\n")
+    sb.write_string("|---|---|---|---|---|\n")
+    for s in report.node_stats {
+      sb.write_string(
+        "| \{md_cell(s.node)} | \{s.total} | \{s.warn} | \{s.error} | \{s.fatal} |\n",
+      )
+    }
+  }
+  sb.write_string("\n## 故障事件（同节点同类 30s 内合并）\n\n")
+  if report.incidents.is_empty() {
+    sb.write_string("无故障事件。\n")
+  } else {
+    sb.write_string(
+      "| 起始 | 持续 | 节点 | 分类 | 次数 | 最高级别 | 爆发 | 恢复 |\n",
+    )
+    sb.write_string("|---|---|---|---|---|---|---|---|\n")
+    for inc in report.incidents {
+      let recovery = match inc.recovery_ms {
+        Some(ms) => "是（\{format_duration_s(ms)} 后）"
+        None => "未见恢复"
+      }
+      sb.write_string(
+        "| \{format_offset_ms(inc.start_ms - base)} | \{format_duration_s(inc.end_ms - inc.start_ms)} | \{md_cell(inc.node)} | \{inc.category.label()} | \{inc.count} | \{inc.max_level.name()} | \{if inc.burst { "是" } else { "否" }} | \{recovery} |\n",
+      )
+    }
+  }
+  sb.write_string("\n## 故障时间线\n\n")
+  if report.faults.is_empty() {
+    sb.write_string("无故障条目，日志健康。\n")
+  } else {
+    sb.write_string("| 时间 | 级别 | 节点 | 分类 | 消息 |\n")
+    sb.write_string("|---|---|---|---|---|\n")
+    for fault in report.faults {
+      sb.write_string(
+        "| \{format_offset_ms(fault.timestamp_ms - base)} | \{fault.level.name()} | \{md_cell(fault.node)} | \{fault.category.label()} | \{md_cell(truncate(fault.message, 120))} |\n",
+      )
+    }
+  }
+  if !report.silence_gaps.is_empty() {
+    sb.write_string("\n## 静默间隔（疑似卡死/崩溃/断电）\n\n")
+    sb.write_string("| 起始 | 结束 | 时长 |\n|---|---|---|\n")
+    for gap in report.silence_gaps {
+      sb.write_string(
+        "| \{format_offset_ms(gap.start_ms - base)} | \{format_offset_ms(gap.end_ms - base)} | \{format_duration_s(gap.duration_ms)} |\n",
+      )
+    }
+  }
+  sb.write_string(
+    "\n> 时间均为相对日志首条记录的偏移。分类由消息关键词推断，仅供排查参考。\n",
+  )
+  sb.to_string()
+}
+
+///|
+/// Escape a string for JSON output.
+fn json_escape(text : String) -> String {
+  let sb = StringBuilder()
+  for c in text {
+    match c {
+      '"' => sb.write_string("\\\"")
+      '\\' => sb.write_string("\\\\")
+      '\n' => sb.write_string("\\n")
+      '\r' => sb.write_string("\\r")
+      '\t' => sb.write_string("\\t")
+      _ =>
+        if c.to_int() < 0x20 {
+          sb.write_string("\\u00")
+          let hex = "0123456789abcdef"
+          sb.write_string(hex[c.to_int() / 16:c.to_int() / 16 + 1].to_owned())
+          sb.write_string(hex[c.to_int() % 16:c.to_int() % 16 + 1].to_owned())
+        } else {
+          sb.write_char(c)
+        }
+    }
+  }
+  sb.to_string()
+}
+
+///|
+fn json_string(text : String) -> String {
+  "\"" + json_escape(text) + "\""
+}
+
+///|
+/// Render the report as JSON for downstream tooling / dashboards.
+pub fn render_json(report : Report) -> String {
+  let sb = StringBuilder()
+  let base = report.start_ms.unwrap_or(0L)
+  sb.write_string("{\n")
+  sb.write_string("  \"total_lines\": \{report.total_lines},\n")
+  sb.write_string("  \"total_entries\": \{report.total_entries},\n")
+  sb.write_string("  \"unparsed_count\": \{report.unparsed_count},\n")
+  sb.write_string("  \"continuation_lines\": \{report.continuation_lines},\n")
+  sb.write_string("  \"duration_ms\": \{report.duration_ms},\n")
+  sb.write_string(
+    "  \"levels\": {\"DEBUG\": \{report.debug_count}, \"INFO\": \{report.info_count}, \"WARN\": \{report.warn_count}, \"ERROR\": \{report.error_count}, \"FATAL\": \{report.fatal_count}},\n",
+  )
+  sb.write_string("  \"category_counts\": [")
+  for i in 0..<report.category_counts.length() {
+    let (category, count) = report.category_counts[i]
+    if i > 0 {
+      sb.write_string(", ")
+    }
+    sb.write_string(
+      "{\"category\": \{json_string(category.id())}, \"count\": \{count}}",
+    )
+  }
+  sb.write_string("],\n")
+  sb.write_string("  \"nodes\": [")
+  for i in 0..<report.node_stats.length() {
+    let s = report.node_stats[i]
+    if i > 0 {
+      sb.write_string(", ")
+    }
+    sb.write_string(
+      "{\"node\": \{json_string(s.node)}, \"total\": \{s.total}, \"warn\": \{s.warn}, \"error\": \{s.error}, \"fatal\": \{s.fatal}}",
+    )
+  }
+  sb.write_string("],\n")
+  sb.write_string("  \"incidents\": [\n")
+  for i in 0..<report.incidents.length() {
+    let inc = report.incidents[i]
+    if i > 0 {
+      sb.write_string(",\n")
+    }
+    let recovery = match inc.recovery_ms {
+      Some(ms) => ms.to_string()
+      None => "null"
+    }
+    sb.write_string(
+      "    {\"node\": \{json_string(inc.node)}, \"category\": \{json_string(inc.category.id())}, \"start_offset_ms\": \{inc.start_ms - base}, \"end_offset_ms\": \{inc.end_ms - base}, \"count\": \{inc.count}, \"max_level\": \{json_string(inc.max_level.name())}, \"burst\": \{inc.burst}, \"recovered\": \{inc.recovered}, \"recovery_ms\": \{recovery}, \"first_message\": \{json_string(inc.first_message)}}",
+    )
+  }
+  sb.write_string("\n  ],\n")
+  sb.write_string("  \"silence_gaps\": [")
+  for i in 0..<report.silence_gaps.length() {
+    let gap = report.silence_gaps[i]
+    if i > 0 {
+      sb.write_string(", ")
+    }
+    sb.write_string(
+      "{\"start_offset_ms\": \{gap.start_ms - base}, \"end_offset_ms\": \{gap.end_ms - base}, \"duration_ms\": \{gap.duration_ms}}",
+    )
+  }
+  sb.write_string("],\n")
+  sb.write_string("  \"faults\": [\n")
+  for i in 0..<report.faults.length() {
+    let f = report.faults[i]
+    if i > 0 {
+      sb.write_string(",\n")
+    }
+    sb.write_string(
+      "    {\"line_no\": \{f.line_no}, \"offset_ms\": \{f.timestamp_ms - base}, \"timestamp_ms\": \{f.timestamp_ms}, \"level\": \{json_string(f.level.name())}, \"node\": \{json_string(f.node)}, \"category\": \{json_string(f.category.id())}, \"message\": \{json_string(f.message)}}",
+    )
+  }
+  sb.write_string("\n  ]\n}\n")
+  sb.to_string()
+}

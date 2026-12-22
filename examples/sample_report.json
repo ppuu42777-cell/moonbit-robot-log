@@ -1,0 +1,32 @@
+{
+  "total_lines": 24,
+  "total_entries": 21,
+  "unparsed_count": 1,
+  "continuation_lines": 2,
+  "duration_ms": 171000,
+  "levels": {"DEBUG": 0, "INFO": 10, "WARN": 5, "ERROR": 5, "FATAL": 1},
+  "category_counts": [{"category": "lidar", "count": 4}, {"category": "actuator", "count": 2}, {"category": "localization_tf", "count": 2}, {"category": "camera", "count": 1}, {"category": "battery_power", "count": 1}, {"category": "emergency_stop", "count": 1}],
+  "nodes": [{"node": "lidar_driver", "total": 6, "warn": 2, "error": 2, "fatal": 0}, {"node": "chassis_driver", "total": 5, "warn": 0, "error": 2, "fatal": 1}, {"node": "slam_toolbox", "total": 3, "warn": 2, "error": 0, "fatal": 0}, {"node": "camera_driver", "total": 3, "warn": 0, "error": 1, "fatal": 0}, {"node": "battery_monitor", "total": 2, "warn": 1, "error": 0, "fatal": 0}, {"node": "planner_server", "total": 2, "warn": 0, "error": 0, "fatal": 0}],
+  "incidents": [
+    {"node": "lidar_driver", "category": "lidar", "start_offset_ms": 12300, "end_offset_ms": 18300, "count": 4, "max_level": "ERROR", "burst": true, "recovered": true, "recovery_ms": 6700, "first_message": "lidar packet timeout, waiting for data"},
+    {"node": "slam_toolbox", "category": "localization_tf", "start_offset_ms": 30500, "end_offset_ms": 32500, "count": 2, "max_level": "WARN", "burst": false, "recovered": false, "recovery_ms": null, "first_message": "transform extrapolation into the future, tf buffer too short"},
+    {"node": "camera_driver", "category": "camera", "start_offset_ms": 40100, "end_offset_ms": 40100, "count": 1, "max_level": "ERROR", "burst": false, "recovered": true, "recovery_ms": 7900, "first_message": "camera frame drop, image timestamp jumped backwards\n  at camera_driver::grab_frame (camera_driver.cpp:212)\n  at camera_driver::spin (camera_driver.cpp:98)"},
+    {"node": "battery_monitor", "category": "battery_power", "start_offset_ms": 60000, "end_offset_ms": 60000, "count": 1, "max_level": "WARN", "burst": false, "recovered": false, "recovery_ms": null, "first_message": "battery voltage low, 44.1 V, level 31%"},
+    {"node": "chassis_driver", "category": "actuator", "start_offset_ms": 75200, "end_offset_ms": 76200, "count": 2, "max_level": "ERROR", "burst": false, "recovered": true, "recovery_ms": 93800, "first_message": "left track motor overcurrent, current 38.5 A"},
+    {"node": "chassis_driver", "category": "emergency_stop", "start_offset_ms": 77000, "end_offset_ms": 77000, "count": 1, "max_level": "FATAL", "burst": false, "recovered": true, "recovery_ms": 93000, "first_message": "emergency stop triggered by safety controller"}
+  ],
+  "silence_gaps": [{"start_offset_ms": 77000, "end_offset_ms": 170000, "duration_ms": 93000}],
+  "faults": [
+    {"line_no": 8, "offset_ms": 12300, "timestamp_ms": 1797933612300, "level": "WARN", "node": "lidar_driver", "category": "lidar", "message": "lidar packet timeout, waiting for data"},
+    {"line_no": 9, "offset_ms": 14300, "timestamp_ms": 1797933614300, "level": "WARN", "node": "lidar_driver", "category": "lidar", "message": "lidar packet timeout, waiting for data"},
+    {"line_no": 10, "offset_ms": 16300, "timestamp_ms": 1797933616300, "level": "ERROR", "node": "lidar_driver", "category": "lidar", "message": "lidar pointcloud stream disconnected"},
+    {"line_no": 11, "offset_ms": 18300, "timestamp_ms": 1797933618300, "level": "ERROR", "node": "lidar_driver", "category": "lidar", "message": "lidar pointcloud stream disconnected"},
+    {"line_no": 13, "offset_ms": 30500, "timestamp_ms": 1797933630500, "level": "WARN", "node": "slam_toolbox", "category": "localization_tf", "message": "transform extrapolation into the future, tf buffer too short"},
+    {"line_no": 14, "offset_ms": 32500, "timestamp_ms": 1797933632500, "level": "WARN", "node": "slam_toolbox", "category": "localization_tf", "message": "transform extrapolation into the future, tf buffer too short"},
+    {"line_no": 15, "offset_ms": 40100, "timestamp_ms": 1797933640100, "level": "ERROR", "node": "camera_driver", "category": "camera", "message": "camera frame drop, image timestamp jumped backwards\n  at camera_driver::grab_frame (camera_driver.cpp:212)\n  at camera_driver::spin (camera_driver.cpp:98)"},
+    {"line_no": 19, "offset_ms": 60000, "timestamp_ms": 1797933660000, "level": "WARN", "node": "battery_monitor", "category": "battery_power", "message": "battery voltage low, 44.1 V, level 31%"},
+    {"line_no": 20, "offset_ms": 75200, "timestamp_ms": 1797933675200, "level": "ERROR", "node": "chassis_driver", "category": "actuator", "message": "left track motor overcurrent, current 38.5 A"},
+    {"line_no": 21, "offset_ms": 76200, "timestamp_ms": 1797933676200, "level": "ERROR", "node": "chassis_driver", "category": "actuator", "message": "left track motor overcurrent, current 41.2 A"},
+    {"line_no": 22, "offset_ms": 77000, "timestamp_ms": 1797933677000, "level": "FATAL", "node": "chassis_driver", "category": "emergency_stop", "message": "emergency stop triggered by safety controller"}
+  ]
+}

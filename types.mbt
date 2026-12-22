@@ -1,0 +1,211 @@
+///|
+/// Log severity, mirroring the five ROS 2 / rcl logging levels.
+#derive(Eq, Debug)
+pub(all) enum Level {
+  Debug
+  Info
+  Warn
+  Error
+  Fatal
+}
+
+///|
+/// Numeric severity so levels can be compared and aggregated.
+/// Debug=0, Info=1, Warn=2, Error=3, Fatal=4.
+pub fn Level::severity(self : Level) -> Int32 {
+  match self {
+    Debug => 0
+    Info => 1
+    Warn => 2
+    Error => 3
+    Fatal => 4
+  }
+}
+
+///|
+/// Canonical upper-case name as printed by ROS 2 (`[INFO]`, `[WARN]`, ...).
+pub fn Level::name(self : Level) -> String {
+  match self {
+    Debug => "DEBUG"
+    Info => "INFO"
+    Warn => "WARN"
+    Error => "ERROR"
+    Fatal => "FATAL"
+  }
+}
+
+///|
+/// Parse a level token. Accepts the ROS 2 spellings plus the common
+/// `WARNING` alias; matching is case-insensitive.
+pub fn parse_level(token : String) -> Level? {
+  match token.to_upper() {
+    "DEBUG" => Some(Debug)
+    "INFO" => Some(Info)
+    "WARN" | "WARNING" => Some(Warn)
+    "ERROR" => Some(Error)
+    "FATAL" => Some(Fatal)
+    _ => None
+  }
+}
+
+///|
+/// Fault category inferred from the message text. The set is tuned for
+/// mobile-robot bring-up: chassis / lidar / camera / TF / navigation are
+/// the subsystems that dominate field debugging on tracked robots.
+#derive(Eq, Debug)
+pub(all) enum Category {
+  EmergencyStop
+  Lidar
+  Camera
+  LocalizationTf
+  Navigation
+  Actuator
+  BatteryPower
+  Communication
+  Sensor
+  Lifecycle
+  Unknown
+}
+
+///|
+/// Stable machine-readable category id (used in JSON output).
+pub fn Category::id(self : Category) -> String {
+  match self {
+    EmergencyStop => "emergency_stop"
+    Lidar => "lidar"
+    Camera => "camera"
+    LocalizationTf => "localization_tf"
+    Navigation => "navigation"
+    Actuator => "actuator"
+    BatteryPower => "battery_power"
+    Communication => "communication"
+    Sensor => "sensor"
+    Lifecycle => "lifecycle"
+    Unknown => "unknown"
+  }
+}
+
+///|
+/// Human-readable label for reports (Chinese + English id).
+pub fn Category::label(self : Category) -> String {
+  match self {
+    EmergencyStop => "急停 (emergency_stop)"
+    Lidar => "激光雷达 (lidar)"
+    Camera => "相机 (camera)"
+    LocalizationTf => "定位/TF (localization_tf)"
+    Navigation => "导航规划 (navigation)"
+    Actuator => "执行器/底盘 (actuator)"
+    BatteryPower => "电源/电池 (battery_power)"
+    Communication => "通信 (communication)"
+    Sensor => "传感器 (sensor)"
+    Lifecycle => "节点生命周期 (lifecycle)"
+    Unknown => "未分类 (unknown)"
+  }
+}
+
+///|
+/// One structured log record.
+pub(all) struct LogEntry {
+  /// 1-based line number in the source file.
+  line_no : Int32
+  /// Milliseconds since the Unix epoch (sub-ms digits are truncated).
+  timestamp_ms : Int64
+  level : Level
+  /// ROS 2 node name, e.g. `lidar_driver` or `/robot/base_controller`.
+  node : String
+  message : String
+  category : Category
+}
+
+///|
+/// Result of parsing a whole log text.
+pub(all) struct ParseResult {
+  /// Entries sorted by timestamp, then by source line number.
+  entries : Array[LogEntry]
+  total_lines : Int32
+  /// Non-empty lines that matched no known format and could not be
+  /// attached to a previous entry as a continuation line.
+  unparsed_lines : Array[String]
+  /// Lines attached to the previous entry (stack traces, wrapped text).
+  continuation_lines : Int32
+}
+
+///|
+/// Tunable thresholds for the analysis stage.
+pub(all) struct Options {
+  /// Fault entries from the same node + category closer than this are
+  /// merged into a single incident.
+  merge_window_ms : Int64
+  /// Gaps between consecutive entries longer than this are reported as
+  /// silence gaps (possible hang / crash / power loss).
+  silence_threshold_ms : Int64
+  /// An incident with at least this many fault entries is a "burst".
+  burst_min_count : Int32
+}
+
+///|
+pub fn default_options() -> Options {
+  { merge_window_ms: 30000L, silence_threshold_ms: 60000L, burst_min_count: 3, }
+}
+
+///|
+/// Per-node aggregates.
+pub(all) struct NodeStats {
+  node : String
+  total : Int32
+  warn : Int32
+  error : Int32
+  fatal : Int32
+  first_ms : Int64
+  last_ms : Int64
+}
+
+///|
+/// A merged fault incident: repeated faults from one node + category.
+pub(all) struct Incident {
+  node : String
+  category : Category
+  start_ms : Int64
+  end_ms : Int64
+  count : Int32
+  max_level : Level
+  first_message : String
+  burst : Bool
+  /// True when the same node later logged an INFO (or lower) entry,
+  /// which we treat as a recovery signal.
+  recovered : Bool
+  /// Milliseconds from incident end to the recovery entry, if recovered.
+  recovery_ms : Int64?
+}
+
+///|
+/// A long gap with no log output at all.
+pub(all) struct SilenceGap {
+  start_ms : Int64
+  end_ms : Int64
+  duration_ms : Int64
+}
+
+///|
+/// Full analysis result; renderers turn this into Markdown / JSON.
+pub(all) struct Report {
+  total_entries : Int32
+  total_lines : Int32
+  unparsed_count : Int32
+  continuation_lines : Int32
+  start_ms : Int64?
+  end_ms : Int64?
+  duration_ms : Int64
+  debug_count : Int32
+  info_count : Int32
+  warn_count : Int32
+  error_count : Int32
+  fatal_count : Int32
+  /// Fault entries (WARN and above) in chronological order.
+  faults : Array[LogEntry]
+  incidents : Array[Incident]
+  silence_gaps : Array[SilenceGap]
+  node_stats : Array[NodeStats]
+  /// (category, fault count) pairs, sorted by count descending.
+  category_counts : Array[(Category, Int32)]
+}
