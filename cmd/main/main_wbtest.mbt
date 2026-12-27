@@ -23,9 +23,34 @@ test "parse_args handles multi-file, thresholds, filters, rules, and CI flags" {
 }
 
 ///|
+test "parse_args handles help, demo, summary, and fail-on-error flags" {
+  @test.assert_eq(usage().contains("ros2-log-timeline"), true)
+  let res = parse_args([
+    "ros2-log-timeline", "--demo", "--summary", "--fail-on-error", "--help",
+  ])
+  guard res is Ok(cfg) else { fail("expected Ok") }
+  @test.assert_eq(cfg.demo, true)
+  @test.assert_eq(cfg.format, "summary")
+  @test.assert_eq(cfg.fail_on_error, true)
+  @test.assert_eq(cfg.show_help, true)
+}
+
+///|
 test "parse_args rejects invalid options cleanly" {
   @test.assert_eq(parse_args(["app", "--unknown"]) is Err(_), true)
   @test.assert_eq(parse_args(["app", "--category", "nope"]) is Err(_), true)
   @test.assert_eq(parse_args(["app", "--merge-window", "abc"]) is Err(_), true)
-  @test.assert_eq(parse_args(["app", "-o"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--silence", ""]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--silence", "abc"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--burst", "0"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--min-level", "bad"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--from", "bad"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--to", "bad"]) is Err(_), true)
+  for
+    flag in [
+      "-o", "--rules", "--merge-window", "--silence", "--burst", "--node", "--category",
+      "--min-level", "--from", "--to",
+    ] {
+    @test.assert_eq(parse_args(["app", flag]) is Err(_), true)
+  }
 }

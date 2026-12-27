@@ -199,3 +199,51 @@ test "synthetic 1000-line multi-node stress test completes accurately" {
   @test.assert_eq(report.duration_ms, 999000L)
   @test.assert_eq(report.time_buckets.length(), 17)
 }
+
+///|
+test "parse rejects malformed ISO timestamps, timezones, and missing level" {
+  let bad =
+    #|[INFO] [2026-12-20X10:00:00] [n]: bad date-time sep
+    #|[INFO] [2026-12-20 10-00-00] [n]: bad time colon
+    #|[INFO] [2026-12-20T10:00:00UTC] [n]: bad tz prefix
+    #|[INFO] [2026-12-20T10:00:00+080] [n]: bad tz length
+    #|[1797933600.000] missing_level_bracket
+    #|[DEBUG] [2026-12-20T10:00:00.5Z] [n]: half second
+    #|[INFO] [2026-12-20T10:00:00.05Z] [n]: fifty ms
+  let parsed = @ros2-log-timeline.parse_log(bad)
+  @test.assert_eq(parsed.unparsed_lines.length(), 5)
+  @test.assert_eq(parsed.entries.length(), 2)
+  @test.assert_eq(parsed.entries[0].level.name(), "INFO")
+  @test.assert_eq(parsed.entries[1].level.name(), "DEBUG")
+  @test.assert_eq(
+    parsed.entries[1].timestamp_ms - parsed.entries[0].timestamp_ms,
+    450L,
+  )
+}
+
+///|
+test "multi-log equal timestamp tie-breaking, empty filter, and multi silence JSON" {
+  let a = "[INFO] [1797933600.000] [a]: first\n"
+  let b = "[WARN] [1797933600.000] [b]: second\n"
+  let merged = @ros2-log-timeline.parse_logs([a, b])
+  @test.assert_eq(merged.entries.length(), 2)
+
+  let empty = @ros2-log-timeline.parse_log("")
+  let filtered = @ros2-log-timeline.filter_parsed(
+    empty,
+    @ros2-log-timeline.default_filter(),
+  )
+  @test.assert_eq(filtered.entries.length(), 0)
+
+  @test.assert_eq(@ros2-log-timeline.format_offset_ms(50L), "+00:00.050")
+
+  let gaps_log = "[INFO] [1797933600.000] [n]: t0\n" +
+    "[ERROR] [1797933670.000] [n]: msg\r\u{07}err\n" +
+    "[INFO] [1797933750.000] [n]: t2\n"
+  let rep = @ros2-log-timeline.analyze_text(gaps_log)
+  @test.assert_eq(rep.silence_gaps.length(), 2)
+  let json = @ros2-log-timeline.render_json(rep)
+  @test.assert_eq(json.contains("\\r\\u0007err"), true)
+  @test.assert_eq(json.contains("\"duration_ms\": 70000"), true)
+  @test.assert_eq(json.contains("\"duration_ms\": 80000"), true)
+}
