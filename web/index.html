@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ros2-log-timeline · MoonBit Wasm 离线日志时间线分析器</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div>
+      <h1>ros2-log-timeline</h1>
+      <p>MoonBit (`wasm-gc`) 离线 ROS 2 机器人故障时间线与根因链分析器 · 本地计算零上传</p>
+    </div>
+    <div class="badge" id="wasmStatus">Loading Wasm…</div>
+  </header>
+
+  <main class="layout">
+    <section class="panel input-panel">
+      <div class="panel-head">
+        <h2>日志输入</h2>
+        <div class="btn-row">
+          <button id="btnSample" type="button">载入合成样例</button>
+          <label class="file-btn">选择 .log 文件<input id="fileInput" type="file" accept=".log,.txt" multiple hidden /></label>
+        </div>
+      </div>
+      <div id="dropZone" class="drop-zone">将 ROS 2 日志文件拖拽到此处，或在下方直接粘贴（支持多文件合并与 ISO 时区）</div>
+      <textarea id="logInput" spellcheck="false" placeholder="[ERROR] [1797933612.300] [lidar_driver]: lidar packet timeout"></textarea>
+
+      <details class="config-box">
+        <summary>自定义阈值与厂商分类规则</summary>
+        <div class="grid-3">
+          <label>合并窗口(秒)<input id="optMerge" type="number" value="30" min="1" /></label>
+          <label>静默阈值(秒)<input id="optSilence" type="number" value="60" min="1" /></label>
+          <label>爆发门槛(次)<input id="optBurst" type="number" value="3" min="1" /></label>
+        </div>
+        <label class="rules-label">自定义分类规则（每行 `category: kw1, kw2`）
+          <textarea id="rulesInput" rows="3" spellcheck="false" placeholder="lidar: livox, mid360&#10;camera: hikrobot, realsense"></textarea>
+        </label>
+      </details>
+
+      <div class="action-bar">
+        <button id="btnAnalyze" class="primary" type="button">立即分析时间线</button>
+        <button id="btnDlMd" type="button" disabled>导出 Markdown</button>
+        <button id="btnDlJson" type="button" disabled>导出 JSON</button>
+      </div>
+    </section>
+
+    <section class="panel result-panel">
+      <div id="kpis" class="kpis"></div>
+      <div id="chainsBox" class="section-block hidden">
+        <h3>关联故障链诊断</h3>
+        <div id="chainsList" class="chains-list"></div>
+      </div>
+      <div id="trendBox" class="section-block hidden">
+        <h3>故障率时间趋势（按分钟）</h3>
+        <div id="trendBars" class="trend-bars"></div>
+      </div>
+      <div id="incidentsBox" class="section-block">
+        <h3>合并后故障事件</h3>
+        <div class="table-wrap"><table id="incidentsTable"></table></div>
+      </div>
+      <div id="silenceBox" class="section-block hidden">
+        <h3>静默断档（疑似卡死/断电/重启）</h3>
+        <div id="silenceList" class="silence-list"></div>
+      </div>
+      <div id="timelineBox" class="section-block">
+        <h3>故障时间线明细</h3>
+        <div class="table-wrap"><table id="timelineTable"></table></div>
+      </div>
+    </section>
+  </main>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

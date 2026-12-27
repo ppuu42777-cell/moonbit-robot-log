@@ -1,0 +1,12 @@
+import {
+  "ppuu42777-cell/ros2-log-timeline" @app,
+  "moonbitlang/core/encoding/utf8",
+}
+
+import {
+  "moonbitlang/core/test",
+} for "wbtest"
+
+supported_targets = "wasm-gc+wasm+js"
+
+pkgtype(kind: "foreign_library")
