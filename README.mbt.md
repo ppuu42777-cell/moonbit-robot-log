@@ -27,11 +27,11 @@ moon build --target native --release cmd/main
 
 | Area | Capabilities |
 | :--- | :--- |
-| **Multi-Format Parser** | Automatic ANSI color escape stripping (`RCUTILS_COLORIZED_OUTPUT=1`); `rcl` default, `ros2 launch` prefixes, unbracketed `launch.log` epoch, ISO-8601 with timezone offsets (`Z`, `±HH:MM`, `±HHMM`) & Python comma decimals, and ROS 2 `/rosout` JSONL (`rcl_interfaces/msg/Log` numeric levels `10..50` + `sec`/`nanosec`); nanosecond precision (`sub_ms_ns`) with `Int64` overflow guards and continuation-line reclassification. |
+| **Multi-Format Parser** | Automatic ANSI color escape stripping (`RCUTILS_COLORIZED_OUTPUT=1`); `rcl` default, `ros2 launch` prefixes, unbracketed `launch.log` epoch, ISO-8601 with timezone offsets (`Z`, `±HH:MM`, `±HHMM`) & Python comma decimals, ROS 2 `/rosout` JSONL, and **`ros2 topic echo /rosout` multi-document YAML streams** (`---`, `sec`/`nanosec`, numeric levels `10..50`); nanosecond precision (`sub_ms_ns`) with `Int64` overflow guards and continuation-line reclassification. |
 | **Extensible Rules** | 10 built-in bilingual (EN + 中文) robot subsystem categories (including DDS/RMW/Nav2/BMS keywords) plus custom vendor rules (`parse_rules_text` / `classify_with_rules`). |
 | **O(N) Diagnostics** | Hash-indexed incident merging & binary-search recovery latency (~170k lines/sec native release); adaptive time buckets (OOM-safe across 1970→2026 clock jumps); global silence gaps, per-node silent dropouts (`NodeDropout`), clock anomalies (`ClockAnomaly`), and a deterministic `0..100` `health_score`. |
 | **Causal Chains & Diff** | 5 multi-subsystem root-cause chain detectors with actionable remediation hints; version-to-version stability comparison (`compare_reports`) yielding `REGRESSION` / `IMPROVED` / `STABLE` verdicts for CI gating. |
-| **CLI + Offline Wasm** | Native CLI with multi-file merge, Unix stdin pipe (`-`), `--csv`, `--compare`, and exit codes (`3` fatal, `4` error, `5` regression); ~86 KB zero-import `wasm-gc` module powering `web/index.html` with live filters and multi-file isolation. |
+| **CLI + Offline Wasm** | Native CLI with multi-file merge, Unix stdin pipe (`-`), `--svg`, `--csv`, `--compare`, and exit codes (`3` fatal, `4` error, `5` regression); pure-MoonBit vector SVG swimlane timeline (`render_svg_timeline`); ~126 KB zero-import `wasm-gc` studio powering `web/index.html` with live SVG swimlanes, 4 presets, filters, and in-browser regression Diff. |
 
 ## Library Usage
 
@@ -62,6 +62,12 @@ test "parse JSONL + ISO-TZ with custom rules, detect chains, compare versions, a
   let diff = @ros2-log-timeline.compare_reports(base_rep, cand_rep)
   assert_eq(diff.verdict, "REGRESSION")
   assert_eq(@ros2-log-timeline.render_csv(cand_rep).contains("mid360"), true)
+  let svg = @ros2-log-timeline.render_svg_timeline(cand_rep)
+  assert_eq(svg.contains("marker-end=\"url(#rlt-arrow)\""), true)
+  let yaml_rep = @ros2-log-timeline.analyze_text(
+    @ros2-log-timeline.sample_rosout_yaml_log(),
+  )
+  assert_eq(yaml_rep.total_entries, 9)
 }
 ```
 

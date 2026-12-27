@@ -56,6 +56,10 @@ pub fn parse_logs(Array[String]) -> ParseResult
 
 pub fn parse_logs_with_rules(Array[String], Array[ClassificationRule]) -> ParseResult
 
+pub fn parse_rosout_yaml_stream(String) -> ParseResult
+
+pub fn parse_rosout_yaml_stream_with_rules(String, Array[ClassificationRule]) -> ParseResult
+
 pub fn parse_rules_text(String) -> Array[ClassificationRule]
 
 pub fn render_comparison_json(ComparisonReport) -> String
@@ -72,7 +76,17 @@ pub fn render_markdown(Report) -> String
 
 pub fn render_summary(Report) -> String
 
+pub fn render_svg_timeline(Report) -> String
+
+pub fn sample_ansi_nav2_log() -> String
+
+pub fn sample_clock_jump_log() -> String
+
 pub fn sample_log() -> String
+
+pub fn sample_regression_pair() -> (String, String)
+
+pub fn sample_rosout_yaml_log() -> String
 
 pub fn strip_ansi(String) -> String
 

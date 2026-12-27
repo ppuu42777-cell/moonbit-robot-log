@@ -3,7 +3,7 @@
 
 name = "ppuu42777-cell/ros2-log-timeline"
 
-version = "0.3.0"
+version = "0.4.0"
 
 readme = "README.mbt.md"
 
@@ -19,9 +19,9 @@ keywords = [
   "diagnostics",
   "cli",
   "wasm",
-  "jsonl",
+  "svg",
 ]
 
 preferred_target = "native"
 
-description = "Zero-dependency MoonBit library, CLI & wasm-gc viewer for ROS 2 robot log diagnostics: ANSI/JSONL/ISO-TZ/nanosecond parsing, O(N) fault timelines, root-cause chains, silent node dropouts, version diff gates & CSV/JSON/Markdown reports."
+description = "Zero-dependency MoonBit library, CLI & wasm-gc Studio for ROS 2 robot log diagnostics: ANSI/JSONL/rosout-YAML/ISO-TZ/nanosecond parsing, O(N) fault timelines, vector SVG swimlane causal graphs, silent node dropouts, and version regression CI gates."

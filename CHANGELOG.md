@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 (2026-12-27)
+
+### Added
+- **Pure-MoonBit vector SVG swimlane fault timeline (`svg.mbt`)**: Zero-dependency `render_svg_timeline(report)` generating responsive `.svg` diagrams with per-node swimlanes, severity-colored incident bars, burst labels, green recovery markers, silence gap bands, per-node dropout tails, and curved causal fault chain arrows; exposed via CLI `--svg` and rendered live in the Wasm browser studio.
+- **`ros2 topic echo /rosout` multi-document YAML stream parser (`yaml_rosout.mbt`)**: Auto-detected inside `parse_log` / `parse_log_with_rules` (supports `---` separators, `sec`/`nanosec`, numeric `rcl_interfaces/msg/Log` levels `10..50`, quoted/single-quoted/`|` multiline messages, and clock-jump anomaly tracking).
+- **Upgraded Wasm browser studio (`cmd/wasm` + `web/`)**: Embedded live SVG swimlane canvas + `Export SVG`, 4 curated one-click ROS 2 scenario presets (`sample_ansi_nav2_log`, `sample_rosout_yaml_log`, `sample_clock_jump_log`, `sample_log`), and a dedicated **Version Regression Diff** tab powered by `rlt_compare`.
+
 ## 0.3.0 (2026-12-27)
 
 ### Added
