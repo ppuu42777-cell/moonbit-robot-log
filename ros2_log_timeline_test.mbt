@@ -229,3 +229,47 @@ test "parse_logs merges multiple node logs chronologically without leaking conti
   @test.assert_eq(parsed.entries[2].node, "lidar_driver")
   @test.assert_eq(parsed.entries[3].node, "chassis_driver")
 }
+
+///|
+test "parse_category supports canonical ids and aliases" {
+  @test.assert_eq(
+    @ros2-log-timeline.parse_category("lidar"),
+    Some(@ros2-log-timeline.Lidar),
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.parse_category("ESTOP"),
+    Some(@ros2-log-timeline.EmergencyStop),
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.parse_category("tf"),
+    Some(@ros2-log-timeline.LocalizationTf),
+  )
+  @test.assert_eq(@ros2-log-timeline.parse_category("not_a_cat") is None, true)
+}
+
+///|
+test "custom rules classify vendor hardware and override built-ins" {
+  let cfg =
+    #|# Robot-specific device rules
+    #|lidar: mid360, livox
+    #|camera: hikrobot, mv_usb
+    #|invalid_cat: ignored_kw
+    #|actuator: bldc_esc
+  let rules = @ros2-log-timeline.parse_rules_text(cfg)
+  @test.assert_eq(rules.length(), 3)
+  @test.assert_eq(
+    @ros2-log-timeline.classify_with_rules("mid360 udp timeout", rules),
+    @ros2-log-timeline.Lidar,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.classify_with_rules("hikrobot grab failed", rules),
+    @ros2-log-timeline.Camera,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.classify_with_rules("bldc_esc thermal limit", rules),
+    @ros2-log-timeline.Actuator,
+  )
+  let log = "[ERROR] [1797933600.000] [front_cam]: hikrobot usb reset\n"
+  let parsed = @ros2-log-timeline.parse_log_with_rules(log, rules)
+  @test.assert_eq(parsed.entries[0].category, @ros2-log-timeline.Camera)
+}

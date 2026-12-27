@@ -86,6 +86,26 @@ pub fn Category::id(self : Category) -> String {
 }
 
 ///|
+/// Parse a machine-readable category identifier (case-insensitive, supports
+/// common aliases like `tf`, `estop`, `battery`, `comm`).
+pub fn parse_category(token : String) -> Category? {
+  match token.trim().to_owned().to_lower() {
+    "emergency_stop" | "estop" | "e-stop" => Some(EmergencyStop)
+    "lidar" => Some(Lidar)
+    "camera" => Some(Camera)
+    "localization_tf" | "tf" | "localization" => Some(LocalizationTf)
+    "navigation" | "nav" | "nav2" => Some(Navigation)
+    "actuator" | "chassis" | "motor" => Some(Actuator)
+    "battery_power" | "battery" | "power" => Some(BatteryPower)
+    "communication" | "comm" | "network" => Some(Communication)
+    "sensor" => Some(Sensor)
+    "lifecycle" => Some(Lifecycle)
+    "unknown" => Some(Unknown)
+    _ => None
+  }
+}
+
+///|
 /// Human-readable label for reports (Chinese + English id).
 pub fn Category::label(self : Category) -> String {
   match self {

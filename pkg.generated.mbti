@@ -14,19 +14,33 @@ pub fn analyze_with(ParseResult, Options) -> Report
 
 pub fn classify(String) -> Category
 
+pub fn classify_with_rules(String, Array[ClassificationRule]) -> Category
+
 pub fn default_options() -> Options
+
+pub fn default_rules() -> Array[ClassificationRule]
 
 pub fn format_duration_s(Int64) -> String
 
 pub fn format_offset_ms(Int64) -> String
 
+pub fn parse_category(String) -> Category?
+
 pub fn parse_level(String) -> Level?
 
 pub fn parse_line(String, Int32) -> LogEntry?
 
+pub fn parse_line_with_rules(String, Int32, Array[ClassificationRule]) -> LogEntry?
+
 pub fn parse_log(String) -> ParseResult
 
+pub fn parse_log_with_rules(String, Array[ClassificationRule]) -> ParseResult
+
 pub fn parse_logs(Array[String]) -> ParseResult
+
+pub fn parse_logs_with_rules(Array[String], Array[ClassificationRule]) -> ParseResult
+
+pub fn parse_rules_text(String) -> Array[ClassificationRule]
 
 pub fn render_json(Report) -> String
 
@@ -53,6 +67,12 @@ pub(all) enum Category {
 }
 pub fn Category::id(Self) -> String
 pub fn Category::label(Self) -> String
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ClassificationRule {
+  category : Category
+  keywords : Array[String]
+}
 
 pub(all) struct Incident {
   node : String

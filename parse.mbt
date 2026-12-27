@@ -215,76 +215,12 @@ fn take_bracket(line : String) -> (String, String)? {
 }
 
 ///|
-/// Keyword tables for fault classification. Order matters: device-specific
-/// categories are checked before generic communication keywords, so
-/// "lidar packet timeout" is a lidar fault, not a communication fault.
-fn contains_any(text : String, keywords : Array[String]) -> Bool {
-  for kw in keywords {
-    if text.contains(kw) {
-      return true
-    }
-  }
-  false
-}
-
-///|
-/// Infer the fault category from a message (case-insensitive, EN + 中文).
-pub fn classify(message : String) -> Category {
-  let m = message.to_lower()
-  if contains_any(m, [
-      "emergency stop", "e-stop", "estop", "急停", "emergency_stop",
-    ]) {
-    EmergencyStop
-  } else if contains_any(m, [
-      "lidar", "laser scan", "laserscan", "pointcloud", "point cloud", "激光雷达",
-      "雷达",
-    ]) {
-    Lidar
-  } else if contains_any(m, [
-      "camera", "image", "frame drop", "相机", "图像",
-    ]) {
-    Camera
-  } else if contains_any(m, [
-      "transform", "tf2", " tf ", "extrapolation", "localization", "定位", "odometry",
-      "里程计",
-    ]) {
-    LocalizationTf
-  } else if contains_any(m, [
-      "planner", "planning", "navigation", "nav2", "costmap", "path", "goal", "导航",
-      "规划",
-    ]) {
-    Navigation
-  } else if contains_any(m, [
-      "motor", "actuator", "chassis", "wheel", "track", "底盘", "电机", "履带",
-      "驱动",
-    ]) {
-    Actuator
-  } else if contains_any(m, [
-      "battery", "voltage", "power", "电池", "电压", "电源", "电量",
-    ]) {
-    BatteryPower
-  } else if contains_any(m, [
-      "timeout", "timed out", "disconnect", "connection", "udp", "tcp", "serial",
-      "can bus", "socket", "超时", "断开", "通信", "串口",
-    ]) {
-    Communication
-  } else if contains_any(m, [
-      "sensor", "imu", "gps", "gnss", "encoder", "传感器", "编码器",
-    ]) {
-    Sensor
-  } else if contains_any(m, [
-      "started", "starting", "shutdown", "shutting down", "initialized", "ready",
-      "启动", "关闭", "初始化",
-    ]) {
-    Lifecycle
-  } else {
-    Unknown
-  }
-}
-
-///|
-/// Parse one log line. `None` means "not a log header line".
-pub fn parse_line(line : String, line_no : Int32) -> LogEntry? {
+/// Parse one log line with custom classification rules checked before built-ins.
+pub fn parse_line_with_rules(
+  line : String,
+  line_no : Int32,
+  custom_rules : Array[ClassificationRule],
+) -> LogEntry? {
   guard take_bracket(line) is Some((first, rest1)) else { return None }
   // ros2 launch prefix: [process-1] [INFO] [ts] [node]: msg
   let (head, rest) = if parse_level(first) is None &&
@@ -323,15 +259,22 @@ pub fn parse_line(line : String, line_no : Int32) -> LogEntry? {
     level,
     node: node.trim().to_owned(),
     message,
-    category: classify(message),
+    category: classify_with_rules(message, custom_rules),
   })
 }
 
 ///|
-/// Parse a whole log text. Entries come back sorted by timestamp
-/// (ties broken by source line number), so out-of-order lines from
-/// merged multi-process logs still form a correct timeline.
-pub fn parse_log(text : String) -> ParseResult {
+/// Parse one log line. `None` means "not a log header line".
+pub fn parse_line(line : String, line_no : Int32) -> LogEntry? {
+  parse_line_with_rules(line, line_no, [])
+}
+
+///|
+/// Parse a whole log text using custom classification rules before built-ins.
+pub fn parse_log_with_rules(
+  text : String,
+  custom_rules : Array[ClassificationRule],
+) -> ParseResult {
   let entries : Array[LogEntry] = []
   let unparsed : Array[String] = []
   let mut total_lines = 0
@@ -345,7 +288,7 @@ pub fn parse_log(text : String) -> ParseResult {
     if line.trim().is_empty() {
       continue
     }
-    match parse_line(line, total_lines) {
+    match parse_line_with_rules(line, total_lines, custom_rules) {
       Some(entry) => entries.push(entry)
       None =>
         if entries.is_empty() {
@@ -377,17 +320,25 @@ pub fn parse_log(text : String) -> ParseResult {
 }
 
 ///|
-/// Parse and chronologically merge multiple independent log texts (for example,
-/// separate per-node log files from a multi-process ROS 2 launch).
-/// Continuation lines are kept strictly inside their own source log so a boot
-/// banner in file B never attaches to the last record of file A.
-pub fn parse_logs(texts : Array[String]) -> ParseResult {
+/// Parse a whole log text. Entries come back sorted by timestamp
+/// (ties broken by source line number), so out-of-order lines from
+/// merged multi-process logs still form a correct timeline.
+pub fn parse_log(text : String) -> ParseResult {
+  parse_log_with_rules(text, [])
+}
+
+///|
+/// Parse and merge multiple log texts with custom classification rules.
+pub fn parse_logs_with_rules(
+  texts : Array[String],
+  custom_rules : Array[ClassificationRule],
+) -> ParseResult {
   let entries : Array[LogEntry] = []
   let unparsed : Array[String] = []
   let mut total_lines = 0
   let mut continuation_lines = 0
   for text in texts {
-    let part = parse_log(text)
+    let part = parse_log_with_rules(text, custom_rules)
     total_lines = total_lines + part.total_lines
     continuation_lines = continuation_lines + part.continuation_lines
     for line in part.unparsed_lines {
@@ -406,4 +357,10 @@ pub fn parse_logs(texts : Array[String]) -> ParseResult {
     }
   })
   { entries, total_lines, unparsed_lines: unparsed, continuation_lines, }
+}
+
+///|
+/// Parse and chronologically merge multiple independent log texts.
+pub fn parse_logs(texts : Array[String]) -> ParseResult {
+  parse_logs_with_rules(texts, [])
 }
