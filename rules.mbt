@@ -29,65 +29,74 @@ pub fn default_rules() -> Array[ClassificationRule] {
     {
       category: EmergencyStop,
       keywords: [
-        "emergency stop", "e-stop", "estop", "急停", "emergency_stop",
+        "emergency stop", "e-stop", "estop", "emergency_stop", "safety relay", "safety_relay",
+        "急停",
       ],
     },
     {
       category: Lidar,
       keywords: [
-        "lidar", "laser scan", "laserscan", "pointcloud", "point cloud", "激光雷达",
-        "雷达",
+        "lidar", "laser scan", "laserscan", "pointcloud", "point cloud", "velodyne",
+        "ouster", "rplidar", "激光雷达", "雷达",
       ],
     },
     {
       category: Camera,
-      keywords: ["camera", "image", "frame drop", "相机", "图像"],
+      keywords: [
+        "camera", "image", "frame drop", "realsense", "相机", "图像",
+      ],
     },
     {
       category: LocalizationTf,
       keywords: [
-        "transform", "tf2", " tf ", "extrapolation", "localization", "定位", "odometry",
-        "里程计",
+        "transform", "tf2", " tf ", "extrapolation", "localization", "odometry",
+        "odom", "amcl", "ekf", "slam", "定位", "里程计",
       ],
     },
     {
       category: Navigation,
       keywords: [
-        "planner", "planning", "navigation", "nav2", "costmap", "path", "goal", "导航",
-        "规划",
+        "planner", "planning", "navigation", "nav2", "costmap", "path planning",
+        "find path", "no path", "global path", "local path", "follow_path", "waypoint",
+        "bt_navigator", "controller_server", "goal aborted", "goal rejected", "goal failed",
+        "goal accepted", "navigate_to_pose", "导航", "规划", "路径规划",
       ],
     },
     {
       category: Actuator,
       keywords: [
-        "motor", "actuator", "chassis", "wheel", "track", "底盘", "电机", "履带",
-        "驱动",
+        "motor", "actuator", "chassis", "wheel", "track", "overcurrent", "overheat",
+        "stall", "torque", "底盘", "电机", "履带", "驱动",
       ],
     },
     {
       category: BatteryPower,
       keywords: [
-        "battery", "voltage", "power", "电池", "电压", "电源", "电量",
+        "battery", "voltage", "undervoltage", "overvoltage", "power", "bms", "电池",
+        "电压", "电源", "电量",
       ],
     },
     {
       category: Communication,
       keywords: [
         "timeout", "timed out", "disconnect", "connection", "udp", "tcp", "serial",
-        "can bus", "socket", "超时", "断开", "通信", "串口",
+        "can bus", "socket", "dds", "rmw", "cyclonedds", "fastdds", "qos", "service call",
+        "超时", "断开", "通信", "串口",
       ],
     },
     {
       category: Sensor,
       keywords: [
-        "sensor", "imu", "gps", "gnss", "encoder", "传感器", "编码器",
+        "sensor", "imu", "gps", "gnss", "encoder", "ultrasonic", "sonar", "传感器",
+        "编码器",
       ],
     },
     {
       category: Lifecycle,
       keywords: [
         "started", "starting", "shutdown", "shutting down", "initialized", "ready",
-        "启动", "关闭", "初始化",
+        "restarted", "configured", "activated", "deactivated", "启动", "关闭",
+        "初始化",
       ],
     },
   ]

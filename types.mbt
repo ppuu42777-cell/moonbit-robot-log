@@ -128,8 +128,10 @@ pub fn Category::label(self : Category) -> String {
 pub(all) struct LogEntry {
   /// 1-based line number in the source file.
   line_no : Int32
-  /// Milliseconds since the Unix epoch (sub-ms digits are truncated).
+  /// Milliseconds since the Unix epoch.
   timestamp_ms : Int64
+  /// Sub-millisecond nanoseconds (`0..999_999`), preserving full ROS 2 nanosecond precision.
+  sub_ms_ns : Int32
   level : Level
   /// ROS 2 node name, e.g. `lidar_driver` or `/robot/base_controller`.
   node : String
@@ -138,9 +140,23 @@ pub(all) struct LogEntry {
 }
 
 ///|
+/// A timestamp anomaly observed in raw log order prior to chronological sorting
+/// (e.g. NTP step-back, RTC reset to 1970, or bag playback loop).
+#derive(Eq, Debug)
+pub(all) struct ClockAnomaly {
+  line_no : Int32
+  node : String
+  prev_ms : Int64
+  curr_ms : Int64
+  delta_ms : Int64
+  /// `"backward_jump"` or `"forward_jump"`.
+  kind : String
+}
+
+///|
 /// Result of parsing a whole log text.
 pub(all) struct ParseResult {
-  /// Entries sorted by timestamp, then by source line number.
+  /// Entries sorted by timestamp (`timestamp_ms`, `sub_ms_ns`), then by source line number.
   entries : Array[LogEntry]
   total_lines : Int32
   /// Non-empty lines that matched no known format and could not be
@@ -148,6 +164,8 @@ pub(all) struct ParseResult {
   unparsed_lines : Array[String]
   /// Lines attached to the previous entry (stack traces, wrapped text).
   continuation_lines : Int32
+  /// Significant clock jumps observed before chronological sorting.
+  clock_anomalies : Array[ClockAnomaly]
 }
 
 ///|
@@ -245,19 +263,33 @@ pub(all) struct TimeBucket {
 }
 
 ///|
+/// A node that stopped emitting logs for longer than `silence_threshold_ms`
+/// before the end of the log while other nodes remained active.
+#derive(Eq, Debug)
+pub(all) struct NodeDropout {
+  node : String
+  last_seen_ms : Int64
+  log_end_ms : Int64
+  silent_for_ms : Int64
+  last_level : Level
+  last_category : Category
+}
+
+///|
 /// A suspected causal fault chain linking related incidents or a subsequent silence gap.
 #derive(Eq, Debug)
 pub(all) struct FaultChain {
   pattern : String
   title : String
   summary : String
+  remediation : String
   start_ms : Int64
   end_ms : Int64
   involved_nodes : Array[String]
 }
 
 ///|
-/// Full analysis result; renderers turn this into Markdown / JSON.
+/// Full analysis result; renderers turn this into Markdown / JSON / CSV / summary.
 pub(all) struct Report {
   total_entries : Int32
   total_lines : Int32
@@ -268,6 +300,10 @@ pub(all) struct Report {
   duration_ms : Int64
   merge_window_ms : Int64
   silence_threshold_ms : Int64
+  /// Actual bucket width used for `time_buckets` (auto-scaled on long/clock-jump logs).
+  bucket_size_ms : Int64
+  /// Objective stability health score (`0..100`, 100 = fault-free).
+  health_score : Int32
   debug_count : Int32
   info_count : Int32
   warn_count : Int32
@@ -277,6 +313,10 @@ pub(all) struct Report {
   faults : Array[LogEntry]
   incidents : Array[Incident]
   silence_gaps : Array[SilenceGap]
+  /// Per-node silent dropouts detected while other nodes stayed active.
+  node_dropouts : Array[NodeDropout]
+  /// Significant clock jumps observed during parsing.
+  clock_anomalies : Array[ClockAnomaly]
   node_stats : Array[NodeStats]
   /// (category, fault count) pairs, sorted by count descending.
   category_counts : Array[(Category, Int32)]

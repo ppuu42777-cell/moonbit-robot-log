@@ -63,6 +63,7 @@ pub fn filter_parsed(parsed : ParseResult, filter : Filter) -> ParseResult {
     total_lines: parsed.total_lines,
     unparsed_lines: parsed.unparsed_lines,
     continuation_lines: parsed.continuation_lines,
+    clock_anomalies: parsed.clock_anomalies,
   }
 }
 
