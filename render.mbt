@@ -89,7 +89,7 @@ pub fn render_markdown(report : Report) -> String {
   )
   sb.write_string("| 合并后故障事件 | \{report.incidents.length()} |\n")
   sb.write_string(
-    "| 静默间隔（>60s 无输出） | \{report.silence_gaps.length()} |\n",
+    "| 静默间隔（>\{format_duration_s(report.silence_threshold_ms)} 无输出） | \{report.silence_gaps.length()} |\n",
   )
   sb.write_string("\n## 级别统计\n\n")
   sb.write_string("| 级别 | 条数 |\n|---|---|\n")
@@ -119,7 +119,9 @@ pub fn render_markdown(report : Report) -> String {
       )
     }
   }
-  sb.write_string("\n## 故障事件（同节点同类 30s 内合并）\n\n")
+  sb.write_string(
+    "\n## 故障事件（同节点同类 \{format_duration_s(report.merge_window_ms)} 内合并）\n\n",
+  )
   if report.incidents.is_empty() {
     sb.write_string("无故障事件。\n")
   } else {
@@ -146,6 +148,31 @@ pub fn render_markdown(report : Report) -> String {
     for fault in report.faults {
       sb.write_string(
         "| \{format_offset_ms(fault.timestamp_ms - base)} | \{fault.level.name()} | \{md_cell(fault.node)} | \{fault.category.label()} | \{md_cell(truncate(fault.message, 120))} |\n",
+      )
+    }
+  }
+  if !report.fault_chains.is_empty() {
+    sb.write_string("\n## 关联故障链诊断\n\n")
+    sb.write_string("| 时段 | 模式 | 关联链路 | 涉及节点 |\n")
+    sb.write_string("|---|---|---|---|\n")
+    for ch in report.fault_chains {
+      let span = "\{format_offset_ms(ch.start_ms - base)} ~ \{format_offset_ms(ch.end_ms - base)}"
+      let nodes = ch.involved_nodes.join(", ")
+      sb.write_string(
+        "| \{span} | \{md_cell(ch.title)} | \{md_cell(ch.summary)} | \{md_cell(nodes)} |\n",
+      )
+    }
+  }
+  if !report.time_buckets.is_empty() && !report.faults.is_empty() {
+    sb.write_string("\n## 故障率时间趋势\n\n")
+    sb.write_string("| 时间窗口 | WARN | ERROR | FATAL | 趋势 |\n")
+    sb.write_string("|---|---|---|---|---|\n")
+    for b in report.time_buckets {
+      let total = b.warn + b.error + b.fatal
+      let bar_len = if total > 20 { 20 } else { total }
+      let bar = if bar_len == 0 { "-" } else { String::make(bar_len, '█') }
+      sb.write_string(
+        "| \{format_offset_ms(b.start_offset_ms)} ~ \{format_offset_ms(b.end_offset_ms)} | \{b.warn} | \{b.error} | \{b.fatal} | \{bar} |\n",
       )
     }
   }
@@ -256,6 +283,37 @@ pub fn render_json(report : Report) -> String {
     )
   }
   sb.write_string("],\n")
+  sb.write_string("  \"time_buckets\": [")
+  for i in 0..<report.time_buckets.length() {
+    let b = report.time_buckets[i]
+    if i > 0 {
+      sb.write_string(", ")
+    }
+    sb.write_string(
+      "{\"start_offset_ms\": \{b.start_offset_ms}, \"end_offset_ms\": \{b.end_offset_ms}, \"warn\": \{b.warn}, \"error\": \{b.error}, \"fatal\": \{b.fatal}}",
+    )
+  }
+  sb.write_string("],\n")
+  sb.write_string("  \"fault_chains\": [\n")
+  for i in 0..<report.fault_chains.length() {
+    let ch = report.fault_chains[i]
+    if i > 0 {
+      sb.write_string(",\n")
+    }
+    let nodes_sb = StringBuilder()
+    nodes_sb.write_string("[")
+    for j in 0..<ch.involved_nodes.length() {
+      if j > 0 {
+        nodes_sb.write_string(", ")
+      }
+      nodes_sb.write_string(json_string(ch.involved_nodes[j]))
+    }
+    nodes_sb.write_string("]")
+    sb.write_string(
+      "    {\"pattern\": \{json_string(ch.pattern)}, \"title\": \{json_string(ch.title)}, \"summary\": \{json_string(ch.summary)}, \"start_offset_ms\": \{ch.start_ms - base}, \"end_offset_ms\": \{ch.end_ms - base}, \"involved_nodes\": \{nodes_sb.to_string()}}",
+    )
+  }
+  sb.write_string("\n  ],\n")
   sb.write_string("  \"faults\": [\n")
   for i in 0..<report.faults.length() {
     let f = report.faults[i]
@@ -267,5 +325,32 @@ pub fn render_json(report : Report) -> String {
     )
   }
   sb.write_string("\n  ]\n}\n")
+  sb.to_string()
+}
+
+///|
+/// Render a concise one-screen terminal/CI summary of the report.
+pub fn render_summary(report : Report) -> String {
+  let sb = StringBuilder()
+  let base = report.start_ms.unwrap_or(0L)
+  sb.write_string(
+    "ros2-log-timeline summary: \{report.total_entries} entries (\{format_duration_s(report.duration_ms)}) | WARN=\{report.warn_count} ERROR=\{report.error_count} FATAL=\{report.fatal_count} | incidents=\{report.incidents.length()} silence_gaps=\{report.silence_gaps.length()} chains=\{report.fault_chains.length()}\n",
+  )
+  for inc in report.incidents {
+    let burst_tag = if inc.burst { " [BURST]" } else { "" }
+    let rec_tag = match inc.recovery_ms {
+      Some(ms) => " recovered(\{format_duration_s(ms)})"
+      None => " unrecovered"
+    }
+    sb.write_string(
+      "  - \{format_offset_ms(inc.start_ms - base)} [\{inc.max_level.name()}] \{inc.node} (\{inc.category.id()}) x\{inc.count}\{burst_tag}\{rec_tag}\n",
+    )
+  }
+  if !report.fault_chains.is_empty() {
+    sb.write_string("Suspected fault chains:\n")
+    for ch in report.fault_chains {
+      sb.write_string("  * [\{ch.pattern}] \{ch.summary}\n")
+    }
+  }
   sb.to_string()
 }

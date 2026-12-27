@@ -56,6 +56,8 @@ pub fn render_json(Report) -> String
 
 pub fn render_markdown(Report) -> String
 
+pub fn render_summary(Report) -> String
+
 pub fn sample_log() -> String
 
 // Errors

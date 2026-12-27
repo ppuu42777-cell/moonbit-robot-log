@@ -325,3 +325,25 @@ test "detect_fault_chains finds multi-subsystem robot failure chains in sample" 
   @test.assert_eq(patterns.contains("subsystem_to_estop"), true)
   @test.assert_eq(patterns.contains("fault_before_silence"), true)
 }
+
+///|
+test "markdown and json include fault chains, time buckets, and dynamic thresholds" {
+  let parsed = @ros2-log-timeline.parse_log(@ros2-log-timeline.sample_log())
+  let report = @ros2-log-timeline.analyze_with(parsed, {
+    merge_window_ms: 15000L,
+    silence_threshold_ms: 45000L,
+    burst_min_count: 3,
+  })
+  let md = @ros2-log-timeline.render_markdown(report)
+  @test.assert_eq(md.contains("关联故障链诊断"), true)
+  @test.assert_eq(md.contains("故障率时间趋势"), true)
+  @test.assert_eq(md.contains("15.0s 内合并"), true)
+  @test.assert_eq(md.contains(">45.0s 无输出"), true)
+  let json = @ros2-log-timeline.render_json(report)
+  @test.assert_eq(json.contains("\"time_buckets\":"), true)
+  @test.assert_eq(json.contains("\"fault_chains\":"), true)
+  @test.assert_eq(json.contains("\"perception_to_localization\""), true)
+  let summary = @ros2-log-timeline.render_summary(report)
+  @test.assert_eq(summary.contains("WARN=5 ERROR=5 FATAL=1"), true)
+  @test.assert_eq(summary.contains("Suspected fault chains:"), true)
+}
