@@ -8,17 +8,27 @@ import {
 // Values
 pub fn analyze(ParseResult) -> Report
 
+pub fn analyze_filtered(ParseResult, Options, Filter) -> Report
+
 pub fn analyze_text(String) -> Report
 
 pub fn analyze_with(ParseResult, Options) -> Report
+
+pub fn build_time_buckets(Array[LogEntry], Int64) -> Array[TimeBucket]
 
 pub fn classify(String) -> Category
 
 pub fn classify_with_rules(String, Array[ClassificationRule]) -> Category
 
+pub fn default_filter() -> Filter
+
 pub fn default_options() -> Options
 
 pub fn default_rules() -> Array[ClassificationRule]
+
+pub fn detect_fault_chains(Array[Incident], Array[SilenceGap]) -> Array[FaultChain]
+
+pub fn filter_parsed(ParseResult, Filter) -> ParseResult
 
 pub fn format_duration_s(Int64) -> String
 
@@ -72,6 +82,24 @@ pub fn Category::label(Self) -> String
 pub(all) struct ClassificationRule {
   category : Category
   keywords : Array[String]
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct FaultChain {
+  pattern : String
+  title : String
+  summary : String
+  start_ms : Int64
+  end_ms : Int64
+  involved_nodes : Array[String]
+}
+
+pub(all) struct Filter {
+  nodes : Array[String]
+  categories : Array[Category]
+  min_level : Level?
+  from_offset_ms : Int64?
+  to_offset_ms : Int64?
 }
 
 pub(all) struct Incident {
@@ -138,6 +166,8 @@ pub(all) struct Report {
   start_ms : Int64?
   end_ms : Int64?
   duration_ms : Int64
+  merge_window_ms : Int64
+  silence_threshold_ms : Int64
   debug_count : Int32
   info_count : Int32
   warn_count : Int32
@@ -148,12 +178,23 @@ pub(all) struct Report {
   silence_gaps : Array[SilenceGap]
   node_stats : Array[NodeStats]
   category_counts : Array[(Category, Int32)]
+  time_buckets : Array[TimeBucket]
+  fault_chains : Array[FaultChain]
 }
 
 pub(all) struct SilenceGap {
   start_ms : Int64
   end_ms : Int64
   duration_ms : Int64
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct TimeBucket {
+  start_offset_ms : Int64
+  end_offset_ms : Int64
+  warn : Int32
+  error : Int32
+  fatal : Int32
 }
 
 // Type aliases

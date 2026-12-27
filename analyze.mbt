@@ -215,6 +215,8 @@ pub fn analyze_with(parsed : ParseResult, options : Options) -> Report {
       (Some(s), Some(e)) => e - s
       _ => 0L
     },
+    merge_window_ms: options.merge_window_ms,
+    silence_threshold_ms: options.silence_threshold_ms,
     debug_count: entries.filter(e => e.level == Debug).length(),
     info_count: entries.filter(e => e.level == Info).length(),
     warn_count: entries.filter(e => e.level == Warn).length(),
@@ -225,6 +227,8 @@ pub fn analyze_with(parsed : ParseResult, options : Options) -> Report {
     silence_gaps: gaps,
     node_stats: build_node_stats(entries),
     category_counts: build_category_counts(faults),
+    time_buckets: build_time_buckets(entries, 60000L),
+    fault_chains: detect_fault_chains(incidents, gaps),
   }
 }
 

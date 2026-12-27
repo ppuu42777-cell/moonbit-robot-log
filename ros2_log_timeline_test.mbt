@@ -273,3 +273,55 @@ test "custom rules classify vendor hardware and override built-ins" {
   let parsed = @ros2-log-timeline.parse_log_with_rules(log, rules)
   @test.assert_eq(parsed.entries[0].category, @ros2-log-timeline.Camera)
 }
+
+///|
+test "filter_parsed narrows by node, level, category, and time window" {
+  let parsed = @ros2-log-timeline.parse_log(@ros2-log-timeline.sample_log())
+  let by_node = @ros2-log-timeline.filter_parsed(parsed, {
+    ..@ros2-log-timeline.default_filter(),
+    nodes: ["lidar_driver"],
+    min_level: Some(@ros2-log-timeline.Error),
+  })
+  @test.assert_eq(by_node.entries.length(), 2)
+  @test.assert_eq(by_node.entries[0].node, "lidar_driver")
+  let by_window = @ros2-log-timeline.filter_parsed(parsed, {
+    ..@ros2-log-timeline.default_filter(),
+    from_offset_ms: Some(60000L),
+    to_offset_ms: Some(80000L),
+  })
+  // battery warn (+60s), 2x chassis overcurrent (+75.2s, +76.2s), estop (+77s)
+  @test.assert_eq(by_window.entries.length(), 4)
+  let by_cat = @ros2-log-timeline.analyze_filtered(
+    parsed,
+    @ros2-log-timeline.default_options(),
+    {
+      ..@ros2-log-timeline.default_filter(),
+      categories: [@ros2-log-timeline.EmergencyStop],
+    },
+  )
+  @test.assert_eq(by_cat.fatal_count, 1)
+  @test.assert_eq(by_cat.total_entries, 1)
+}
+
+///|
+test "time buckets aggregate fault rates across log duration" {
+  let report = @ros2-log-timeline.analyze_text(@ros2-log-timeline.sample_log())
+  // Sample spans 171s -> 3 one-minute buckets: [0..60s), [60..120s), [120..180s)
+  @test.assert_eq(report.time_buckets.length(), 3)
+  @test.assert_eq(report.time_buckets[0].warn, 4)
+  @test.assert_eq(report.time_buckets[0].error, 3)
+  @test.assert_eq(report.time_buckets[1].warn, 1)
+  @test.assert_eq(report.time_buckets[1].error, 2)
+  @test.assert_eq(report.time_buckets[1].fatal, 1)
+  @test.assert_eq(report.time_buckets[2].fatal, 0)
+}
+
+///|
+test "detect_fault_chains finds multi-subsystem robot failure chains in sample" {
+  let report = @ros2-log-timeline.analyze_text(@ros2-log-timeline.sample_log())
+  let patterns = report.fault_chains.map(c => c.pattern)
+  @test.assert_eq(patterns.contains("perception_to_localization"), true)
+  @test.assert_eq(patterns.contains("power_to_actuator"), true)
+  @test.assert_eq(patterns.contains("subsystem_to_estop"), true)
+  @test.assert_eq(patterns.contains("fault_before_silence"), true)
+}

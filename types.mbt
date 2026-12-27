@@ -207,6 +207,56 @@ pub(all) struct SilenceGap {
 }
 
 ///|
+/// Optional filtering criteria applied before analysis.
+pub(all) struct Filter {
+  /// Empty means keep all nodes.
+  nodes : Array[String]
+  /// Empty means keep all categories.
+  categories : Array[Category]
+  /// Minimum severity level to retain (`None` keeps all levels).
+  min_level : Level?
+  /// Keep entries at or after this offset from the first entry (`None` = unbounded).
+  from_offset_ms : Int64?
+  /// Keep entries at or before this offset from the first entry (`None` = unbounded).
+  to_offset_ms : Int64?
+}
+
+///|
+/// Default no-op filter that retains every parsed entry.
+pub fn default_filter() -> Filter {
+  {
+    nodes: [],
+    categories: [],
+    min_level: None,
+    from_offset_ms: None,
+    to_offset_ms: None,
+  }
+}
+
+///|
+/// Fault counts aggregated into a fixed time window (for trend visualization).
+#derive(Eq, Debug)
+pub(all) struct TimeBucket {
+  start_offset_ms : Int64
+  end_offset_ms : Int64
+  warn : Int32
+  error : Int32
+  fatal : Int32
+}
+
+///|
+/// A suspected causal fault chain linking related incidents or a subsequent silence gap.
+#derive(Eq, Debug)
+pub(all) struct FaultChain {
+  pattern : String
+  title : String
+  summary : String
+  start_ms : Int64
+  end_ms : Int64
+  involved_nodes : Array[String]
+}
+
+///|
 /// Full analysis result; renderers turn this into Markdown / JSON.
 pub(all) struct Report {
   total_entries : Int32
@@ -216,6 +266,8 @@ pub(all) struct Report {
   start_ms : Int64?
   end_ms : Int64?
   duration_ms : Int64
+  merge_window_ms : Int64
+  silence_threshold_ms : Int64
   debug_count : Int32
   info_count : Int32
   warn_count : Int32
@@ -228,4 +280,8 @@ pub(all) struct Report {
   node_stats : Array[NodeStats]
   /// (category, fault count) pairs, sorted by count descending.
   category_counts : Array[(Category, Int32)]
+  /// Fault-rate trend buckets across the log duration.
+  time_buckets : Array[TimeBucket]
+  /// Suspected multi-subsystem causal fault chains.
+  fault_chains : Array[FaultChain]
 }
