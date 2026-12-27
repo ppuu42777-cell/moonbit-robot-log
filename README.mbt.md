@@ -1,8 +1,9 @@
 # ros2-log-timeline
 
-A zero-dependency [MoonBit](https://www.moonbitlang.com) library, native CLI, and `wasm-gc` offline browser analyzer that turns noisy ROS 2 multi-node robot logs into structured **fault timeline & root-cause reports** (Markdown / JSON / compact CI summary).
+A zero-dependency [MoonBit](https://www.moonbitlang.com) library, native CLI, and `wasm-gc` offline browser analyzer that turns noisy ROS 2 multi-node robot logs into structured **fault timelines, root-cause chains, silent node dropout alerts, and version regression reports** (Markdown / JSON / RFC-4180 CSV / compact CI summary).
 
 - **Repository**: [github.com/ppuu42777-cell/moonbit-robot-log](https://github.com/ppuu42777-cell/moonbit-robot-log)
+- **Package**: [ppuu42777-cell/ros2-log-timeline on mooncakes.io](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 - **License**: Apache-2.0
 
 ## Installation
@@ -21,51 +22,61 @@ cd moonbit-robot-log
 moon build --target native --release cmd/main
 ```
 
-## Features
+## Feature Matrix
 
-- **Multi-format ROS 2 parser**: `rcl` default format, `ros2 launch` process-prefixed lines, ISO-8601 timestamps with timezone offsets (`Z`, `+08:00`, `-05:00`, `+0530`), strict Gregorian leap-year validation, continuation/stack-trace attachment, and chronological multi-file merging (`parse_logs`).
-- **Extensible fault classification**: 10 built-in bilingual (EN + 中文) robot subsystem categories plus custom vendor rules (`parse_rules_text` / `classify_with_rules`) checked ahead of built-ins.
-- **Incident aggregation & diagnostics**: Merges repeated faults per `(node, category)` within a tunable window, detects bursts, tracks per-node recovery latency, flags silence gaps, buckets fault rates over time (`TimeBucket`), and correlates multi-subsystem **root-cause fault chains** (`FaultChain`).
-- **Focused filtering & dual renderers**: Filter by node, category, minimum severity, or relative time window (`Filter` / `analyze_filtered`), and render Markdown, JSON, or one-screen CI summaries (`render_markdown`, `render_json`, `render_summary`).
-- **Native CLI + Offline Wasm Viewer**: Native CLI supports multi-file merge, custom rules, threshold flags, and CI gate exit codes (`--fail-on-fatal`, `--fail-on-error`); `cmd/wasm` compiles to a 62 KB zero-import `wasm-gc` bundle powering `web/index.html`.
+| Area | Capabilities |
+| :--- | :--- |
+| **Multi-Format Parser** | Automatic ANSI color escape stripping (`RCUTILS_COLORIZED_OUTPUT=1`); `rcl` default, `ros2 launch` prefixes, unbracketed `launch.log` epoch, ISO-8601 with timezone offsets (`Z`, `±HH:MM`, `±HHMM`) & Python comma decimals, and ROS 2 `/rosout` JSONL (`rcl_interfaces/msg/Log` numeric levels `10..50` + `sec`/`nanosec`); nanosecond precision (`sub_ms_ns`) with `Int64` overflow guards and continuation-line reclassification. |
+| **Extensible Rules** | 10 built-in bilingual (EN + 中文) robot subsystem categories (including DDS/RMW/Nav2/BMS keywords) plus custom vendor rules (`parse_rules_text` / `classify_with_rules`). |
+| **O(N) Diagnostics** | Hash-indexed incident merging & binary-search recovery latency (~170k lines/sec native release); adaptive time buckets (OOM-safe across 1970→2026 clock jumps); global silence gaps, per-node silent dropouts (`NodeDropout`), clock anomalies (`ClockAnomaly`), and a deterministic `0..100` `health_score`. |
+| **Causal Chains & Diff** | 5 multi-subsystem root-cause chain detectors with actionable remediation hints; version-to-version stability comparison (`compare_reports`) yielding `REGRESSION` / `IMPROVED` / `STABLE` verdicts for CI gating. |
+| **CLI + Offline Wasm** | Native CLI with multi-file merge, Unix stdin pipe (`-`), `--csv`, `--compare`, and exit codes (`3` fatal, `4` error, `5` regression); ~86 KB zero-import `wasm-gc` module powering `web/index.html` with live filters and multi-file isolation. |
 
 ## Library Usage
 
 ```mbt check
 ///|
-test "parse with custom rules, analyze fault chains, and render reports" {
+test "parse JSONL + ISO-TZ with custom rules, detect chains, compare versions, and export CSV" {
   let rules = @ros2-log-timeline.parse_rules_text("lidar: mid360, livox\n")
-  let log =
+  let baseline_log =
     #|[2026-12-26T18:00:00.000+08:00] [INFO] [mid360]: livox started
-    #|[2026-12-26T18:00:05.000+08:00] [ERROR] [mid360]: mid360 timeout
-    #|[2026-12-26T18:00:06.000+08:00] [ERROR] [mid360]: mid360 timeout
-    #|[2026-12-26T18:00:07.000+08:00] [ERROR] [mid360]: mid360 timeout
+    #|[2026-12-26T18:00:05.000+08:00] [WARN] [mid360]: mid360 timeout
+    #|[2026-12-26T10:00:10.000Z] [INFO] [mid360]: livox recovered
+  let candidate_log =
+    #|{"sec": 1798279200, "nanosec": 123456, "level": 20, "name": "mid360", "msg": "livox started"}
+    #|{"sec": 1798279205, "nanosec": 0, "level": 40, "name": "mid360", "msg": "mid360 timeout"}
+    #|{"sec": 1798279206, "nanosec": 0, "level": 40, "name": "mid360", "msg": "mid360 timeout"}
+    #|{"sec": 1798279207, "nanosec": 0, "level": 40, "name": "mid360", "msg": "mid360 timeout"}
     #|[2026-12-26T10:00:12.000Z] [WARN] [slam]: tf2 extrapolation error
     #|[2026-12-26T10:00:20.000Z] [INFO] [mid360]: livox recovered
-  let parsed = @ros2-log-timeline.parse_log_with_rules(log, rules)
-  let report = @ros2-log-timeline.analyze(parsed)
-  assert_eq(report.incidents.length(), 2)
-  assert_eq(report.incidents[0].burst, true)
-  assert_eq(report.incidents[0].recovered, true)
-  assert_eq(report.fault_chains.length(), 1)
-  assert_eq(report.fault_chains[0].pattern, "perception_to_localization")
-  assert_eq(
-    @ros2-log-timeline.render_json(report).contains("\"fault_chains\""),
-    true,
+  let base_rep = @ros2-log-timeline.analyze(
+    @ros2-log-timeline.parse_log_with_rules(baseline_log, rules),
   )
+  let cand_rep = @ros2-log-timeline.analyze(
+    @ros2-log-timeline.parse_log_with_rules(candidate_log, rules),
+  )
+  assert_eq(cand_rep.incidents.length(), 2)
+  assert_eq(cand_rep.incidents[0].burst, true)
+  assert_eq(cand_rep.fault_chains[0].pattern, "perception_to_localization")
+  let diff = @ros2-log-timeline.compare_reports(base_rep, cand_rep)
+  assert_eq(diff.verdict, "REGRESSION")
+  assert_eq(@ros2-log-timeline.render_csv(cand_rep).contains("mid360"), true)
 }
 ```
 
 ## CLI Quick Start
 
 ```bash
-# Built-in synthetic robot field log demo
+# Built-in synthetic robot field log demo & CSV export
 moon run cmd/main -- --demo --summary
+moon run cmd/main -- examples/rosout_stream.jsonl --csv -o faults.csv
 
-# Merge multi-node logs across timezones with vendor rules and CI exit gate
+# Analyze ANSI-colored ros2 launch logs or pipe directly from stdin
+moon run cmd/main -- examples/nav2_bringup_ansi.log --summary
+cat examples/rosout_stream.jsonl | moon run cmd/main -- - --summary
+
+# Compare two firmware runs and fail CI (exit 5) on regression
 moon run cmd/main -- \
-  examples/multi_node_field/perception.log \
-  examples/multi_node_field/chassis.log \
-  --rules examples/multi_node_field/custom_rules.txt \
-  --merge-window 20 --silence 45 --fail-on-fatal -o report.md
+  --compare examples/regression_v1.log examples/regression_v2.log \
+  --summary --fail-on-regression
 ```

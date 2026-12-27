@@ -44,7 +44,13 @@ jobs:
       - name: Run all tests (release)
         run: moon test --target all --release
 
-      - name: CLI smoke test (demo & multi-file custom rules)
+      - name: Verify benchmarks compile
+        run: moon bench --build-only --target native
+
+      - name: CLI smoke tests (demo, multi-file, ANSI, JSONL, CSV, compare)
         run: |
           moon run cmd/main -- --demo --summary
           moon run cmd/main -- examples/multi_node_field/perception.log examples/multi_node_field/chassis.log --rules examples/multi_node_field/custom_rules.txt --json
+          moon run cmd/main -- examples/nav2_bringup_ansi.log --summary
+          moon run cmd/main -- examples/rosout_stream.jsonl --csv
+          moon run cmd/main -- --compare examples/regression_v1.log examples/regression_v2.log --summary

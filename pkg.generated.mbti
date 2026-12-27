@@ -14,11 +14,17 @@ pub fn analyze_text(String) -> Report
 
 pub fn analyze_with(ParseResult, Options) -> Report
 
+pub fn build_adaptive_time_buckets(Array[LogEntry], Int64, Int32) -> (Int64, Array[TimeBucket])
+
 pub fn build_time_buckets(Array[LogEntry], Int64) -> Array[TimeBucket]
+
+pub fn choose_bucket_size_ms(Int64, Int64, Int32) -> Int64
 
 pub fn classify(String) -> Category
 
 pub fn classify_with_rules(String, Array[ClassificationRule]) -> Category
+
+pub fn compare_reports(Report, Report) -> ComparisonReport
 
 pub fn default_filter() -> Filter
 
@@ -52,6 +58,14 @@ pub fn parse_logs_with_rules(Array[String], Array[ClassificationRule]) -> ParseR
 
 pub fn parse_rules_text(String) -> Array[ClassificationRule]
 
+pub fn render_comparison_json(ComparisonReport) -> String
+
+pub fn render_comparison_markdown(ComparisonReport) -> String
+
+pub fn render_comparison_summary(ComparisonReport) -> String
+
+pub fn render_csv(Report) -> String
+
 pub fn render_json(Report) -> String
 
 pub fn render_markdown(Report) -> String
@@ -59,6 +73,8 @@ pub fn render_markdown(Report) -> String
 pub fn render_summary(Report) -> String
 
 pub fn sample_log() -> String
+
+pub fn strip_ansi(String) -> String
 
 // Errors
 
@@ -87,10 +103,41 @@ pub(all) struct ClassificationRule {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct ClockAnomaly {
+  line_no : Int32
+  node : String
+  prev_ms : Int64
+  curr_ms : Int64
+  delta_ms : Int64
+  kind : String
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct ComparisonReport {
+  baseline_entries : Int32
+  candidate_entries : Int32
+  baseline_health_score : Int32
+  candidate_health_score : Int32
+  health_delta : Int32
+  warn_delta : Int32
+  error_delta : Int32
+  fatal_delta : Int32
+  incident_delta : Int32
+  silence_gap_delta : Int32
+  dropout_delta : Int32
+  chain_delta : Int32
+  regressions : Array[IncidentDelta]
+  resolved : Array[IncidentDelta]
+  unchanged : Array[IncidentDelta]
+  verdict : String
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) struct FaultChain {
   pattern : String
   title : String
   summary : String
+  remediation : String
   start_ms : Int64
   end_ms : Int64
   involved_nodes : Array[String]
@@ -118,6 +165,17 @@ pub(all) struct Incident {
 }
 
 #derive(Eq, @debug.Debug)
+pub(all) struct IncidentDelta {
+  node : String
+  category : Category
+  baseline_count : Int32
+  candidate_count : Int32
+  baseline_max_level : Level?
+  candidate_max_level : Level?
+  status : String
+}
+
+#derive(Eq, @debug.Debug)
 pub(all) enum Level {
   Debug
   Info
@@ -131,10 +189,21 @@ pub fn Level::severity(Self) -> Int32
 pub(all) struct LogEntry {
   line_no : Int32
   timestamp_ms : Int64
+  sub_ms_ns : Int32
   level : Level
   node : String
   message : String
   category : Category
+}
+
+#derive(Eq, @debug.Debug)
+pub(all) struct NodeDropout {
+  node : String
+  last_seen_ms : Int64
+  log_end_ms : Int64
+  silent_for_ms : Int64
+  last_level : Level
+  last_category : Category
 }
 
 pub(all) struct NodeStats {
@@ -158,6 +227,7 @@ pub(all) struct ParseResult {
   total_lines : Int32
   unparsed_lines : Array[String]
   continuation_lines : Int32
+  clock_anomalies : Array[ClockAnomaly]
 }
 
 pub(all) struct Report {
@@ -170,6 +240,8 @@ pub(all) struct Report {
   duration_ms : Int64
   merge_window_ms : Int64
   silence_threshold_ms : Int64
+  bucket_size_ms : Int64
+  health_score : Int32
   debug_count : Int32
   info_count : Int32
   warn_count : Int32
@@ -178,6 +250,8 @@ pub(all) struct Report {
   faults : Array[LogEntry]
   incidents : Array[Incident]
   silence_gaps : Array[SilenceGap]
+  node_dropouts : Array[NodeDropout]
+  clock_anomalies : Array[ClockAnomaly]
   node_stats : Array[NodeStats]
   category_counts : Array[(Category, Int32)]
   time_buckets : Array[TimeBucket]
