@@ -28,11 +28,36 @@
       <textarea id="logInput" spellcheck="false" placeholder="[ERROR] [1797933612.300] [lidar_driver]: lidar packet timeout"></textarea>
 
       <details class="config-box">
-        <summary>自定义阈值与厂商分类规则</summary>
+        <summary>自定义阈值、筛选条件与厂商分类规则</summary>
         <div class="grid-3">
           <label>合并窗口(秒)<input id="optMerge" type="number" value="30" min="1" /></label>
           <label>静默阈值(秒)<input id="optSilence" type="number" value="60" min="1" /></label>
           <label>爆发门槛(次)<input id="optBurst" type="number" value="3" min="1" /></label>
+        </div>
+        <div class="grid-3">
+          <label>筛选节点<input id="fltNode" type="text" placeholder="全部 (逗号分隔)" /></label>
+          <label>筛选分类
+            <select id="fltCat">
+              <option value="">全部分类</option>
+              <option value="emergency_stop">急停 (emergency_stop)</option>
+              <option value="lidar">激光雷达 (lidar)</option>
+              <option value="camera">相机 (camera)</option>
+              <option value="localization_tf">定位/TF (localization_tf)</option>
+              <option value="navigation">导航规划 (navigation)</option>
+              <option value="actuator">执行器/底盘 (actuator)</option>
+              <option value="battery_power">电源/电池 (battery_power)</option>
+              <option value="communication">通信 (communication)</option>
+              <option value="sensor">传感器 (sensor)</option>
+            </select>
+          </label>
+          <label>最低级别
+            <select id="fltLevel">
+              <option value="-1">全部级别</option>
+              <option value="2">WARN+</option>
+              <option value="3">ERROR+</option>
+              <option value="4">FATAL</option>
+            </select>
+          </label>
         </div>
         <label class="rules-label">自定义分类规则（每行 `category: kw1, kw2`）
           <textarea id="rulesInput" rows="3" spellcheck="false" placeholder="lidar: livox, mid360&#10;camera: hikrobot, realsense"></textarea>
@@ -43,17 +68,22 @@
         <button id="btnAnalyze" class="primary" type="button">立即分析时间线</button>
         <button id="btnDlMd" type="button" disabled>导出 Markdown</button>
         <button id="btnDlJson" type="button" disabled>导出 JSON</button>
+        <button id="btnDlCsv" type="button" disabled>导出 CSV</button>
       </div>
     </section>
 
     <section class="panel result-panel">
       <div id="kpis" class="kpis"></div>
       <div id="chainsBox" class="section-block hidden">
-        <h3>关联故障链诊断</h3>
+        <h3>关联故障链诊断与排障建议</h3>
         <div id="chainsList" class="chains-list"></div>
       </div>
+      <div id="anomaliesBox" class="section-block hidden">
+        <h3>节点失联与时钟跳变告警</h3>
+        <div id="anomaliesList" class="silence-list"></div>
+      </div>
       <div id="trendBox" class="section-block hidden">
-        <h3>故障率时间趋势（按分钟）</h3>
+        <h3 id="trendTitle">故障率时间趋势</h3>
         <div id="trendBars" class="trend-bars"></div>
       </div>
       <div id="incidentsBox" class="section-block">
