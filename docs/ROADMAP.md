@@ -1,23 +1,22 @@
 # Roadmap
 
-按真实联调需求排的后续计划，欢迎提 issue 讨论优先级。
+按真实机器人联调需求排的演进路线，欢迎提 Issue 讨论优先级。
 
-## 近期
+## 已完成（v0.2.0）
 
-- [ ] 自定义分类规则文件（JSON/TOML 关键词表），适配不同机器人平台
-- [ ] CLI 阈值参数：`--merge-window` / `--silence` / `--burst`
-- [ ] stdin 输入，方便 `ros2 launch ... | ros2-log-timeline -` 管道用法
-- [ ] 多文件合并分析（多个节点各自的日志文件按时间对齐）
-- [ ] 报告里加故障率趋势（按分钟分桶的 WARN/ERROR 计数）
+- [x] 带时区偏移的 ISO-8601 时间戳解析（`Z` / `±HH:MM` / `±HHMM`）与严格闰年校验
+- [x] 自定义分类规则文件（`--rules FILE`，`category: kw1, kw2`），适配不同机器人传感器平台
+- [x] CLI 阈值参数：`--merge-window` / `--silence` / `--burst` 与 CI 门禁退出码 `--fail-on-fatal` / `--fail-on-error`
+- [x] 定向筛选参数：`--node` / `--category` / `--min-level` / `--from` / `--to`
+- [x] 多文件合并分析（多个节点各自的日志文件按时间对齐）
+- [x] 报告故障率时间趋势（按分钟分桶的 WARN/ERROR/FATAL 统计与柱状图）
+- [x] 多子系统关联故障链自动诊断（雷达/相机 → 定位 TF → 导航、电源 → 执行器 → 急停、严重故障 → 静默）
+- [x] `wasm-gc` 离线网页版日志时间线查看器（`cmd/wasm` + `web/`）
 
-## 中期
+## 下一阶段计划
 
-- [ ] Wasm 网页版：拖拽日志文件在浏览器里出报告（核心库已是纯函数）
+- [ ] stdin 管道流输入，支持 `ros2 launch ... | ros2-log-timeline -`
 - [ ] rosbag2 / MCAP 元数据读取，把日志事件和话题录制时间对齐
-- [ ] 与 Foxglove 时间线联动：导出可导入的事件标注
-- [ ] 节点上下线事件识别（lifecycle 状态机重建）
-
-## 长期
-
-- [ ] 故障模式库：常见故障链（如雷达断流 → TF 外推 → 规划失败）自动标注
-- [ ] 实时模式：tail 日志流，故障爆发时即时告警
+- [ ] 与 Foxglove Studio 时间线联动：导出可导入的事件标注 JSON
+- [ ] 节点上下线生命周期状态机重建（configure / activate / deactivate）
+- [ ] 实时 tail 监控模式：日志流爆发时即时告警
