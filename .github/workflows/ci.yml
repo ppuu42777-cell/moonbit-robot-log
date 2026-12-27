@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+jobs:
+  check:
+    name: check-build-test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install MoonBit toolchain
+        uses: moonbit-community/setup-moonbit@04293a8a813bfd4b6c2fce22701b52ae1050d100
+
+      - name: Print toolchain version
+        run: moon version --all
+
+      - name: Check with warnings denied
+        run: moon check --deny-warn
+
+      - name: Verify formatting
+        if: matrix.os == 'ubuntu-latest'
+        run: |
+          moon fmt
+          git diff --exit-code
+
+      - name: Build native CLI and wasm-gc bundle
+        run: |
+          moon build --target native --release cmd/main
+          moon build --target wasm-gc --release cmd/wasm
+
+      - name: Run all tests (debug)
+        run: moon test --target all
+
+      - name: Run all tests (release)
+        run: moon test --target all --release
+
+      - name: CLI smoke test (demo & multi-file custom rules)
+        run: |
+          moon run cmd/main -- --demo --summary
+          moon run cmd/main -- examples/multi_node_field/perception.log examples/multi_node_field/chassis.log --rules examples/multi_node_field/custom_rules.txt --json
