@@ -1,8 +1,12 @@
 # ros2-log-timeline
 
 [![CI](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml/badge.svg)](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml)
+[![Pages](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/pages.yml/badge.svg)](https://ppuu42777-cell.github.io/moonbit-robot-log/)
 [![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.3.0-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+
+- **在线 Wasm 演示（免安装直接体验）**：[https://ppuu42777-cell.github.io/moonbit-robot-log/](https://ppuu42777-cell.github.io/moonbit-robot-log/)
+- **MoonBit 包仓库（mooncakes.io）**：[ppuu42777-cell/ros2-log-timeline](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 
 用 [MoonBit](https://www.moonbitlang.com)（`moonc >= 1.0.0-rc3`）编写的零第三方依赖 ROS 2 机器人日志诊断库、原生命令行工具与离线 `wasm-gc` 浏览器分析器：将杂乱的多节点日志解析为纳秒级结构化事件，自动完成故障分类、O(N) 重复报错聚合、恢复检测、静默断档与**节点静默失联**识别、**时钟跳变异常**检测、**多子系统关联故障链与排障建议**、**版本稳定性回归对比**，输出 Markdown / JSON / RFC-4180 CSV / 终端摘要报告。
 
@@ -69,7 +73,11 @@ moon run cmd/main -- \
 cat examples/rosout_stream.jsonl | moon run cmd/main -- - --summary
 ```
 
-### 离线浏览器（`wasm-gc`）演示
+### 在线与离线浏览器（`wasm-gc`）演示
+
+直接访问在线演示页：**[https://ppuu42777-cell.github.io/moonbit-robot-log/](https://ppuu42777-cell.github.io/moonbit-robot-log/)**（所有计算均在浏览器本地 `wasm-gc` 中完成，日志零上传）。
+
+也可以本地重新构建并启动：
 
 ```bash
 # 重新编译 Wasm 包（可选，仓库已包含构建产物 web/ros2_log_timeline.wasm）
@@ -123,7 +131,8 @@ let csv = @ros2-log-timeline.render_csv(report)
 ├── cmd/wasm/                     # wasm-gc 导出桥接层（零宿主导入、多文件隔离、实时筛选）
 ├── web/                          # 离线浏览器拖拽分析器（HTML/CSS/JS + .wasm）
 ├── examples/                     # 合成现场、多节点跨时区、ANSI、/rosout JSONL 与版本回归样例
-└── .github/workflows/ci.yml      # Linux / Windows 双平台持续集成（check / fmt / build / test / bench / smoke）
+├── .github/workflows/ci.yml      # Linux / Windows 双平台持续集成（check / fmt / build / test / bench / smoke）
+└── .github/workflows/pages.yml   # GitHub Pages 自动构建并部署 wasm-gc 在线演示页
 ```
 
 ## License

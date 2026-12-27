@@ -2,6 +2,7 @@
 
 A zero-dependency [MoonBit](https://www.moonbitlang.com) library, native CLI, and `wasm-gc` offline browser analyzer that turns noisy ROS 2 multi-node robot logs into structured **fault timelines, root-cause chains, silent node dropout alerts, and version regression reports** (Markdown / JSON / RFC-4180 CSV / compact CI summary).
 
+- **Live Wasm Browser Demo**: [https://ppuu42777-cell.github.io/moonbit-robot-log/](https://ppuu42777-cell.github.io/moonbit-robot-log/)
 - **Repository**: [github.com/ppuu42777-cell/moonbit-robot-log](https://github.com/ppuu42777-cell/moonbit-robot-log)
 - **Package**: [ppuu42777-cell/ros2-log-timeline on mooncakes.io](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 - **License**: Apache-2.0
