@@ -1,0 +1,65 @@
+stamp:
+  sec: 1797935000
+  nanosec: 123456789
+level: 20
+name: lidar_node
+msg: '激光雷达初始化完成，频率 10Hz'
+---
+stamp:
+  sec: 1797935008
+  nanosec: 500000000
+level: 30
+name: lidar_node
+msg: 'lidar udp packet timeout'
+---
+stamp:
+  sec: 1797935010
+  nanosec: 500123000
+level: 40
+name: lidar_node
+msg: 'lidar pointcloud stream disconnected'
+---
+stamp:
+  sec: 1797935012
+  nanosec: 500456000
+level: 40
+name: lidar_node
+msg: 'lidar pointcloud stream disconnected'
+---
+stamp:
+  sec: 1797935018
+  nanosec: 100000000
+level: 30
+name: slam_node
+msg: |
+  tf2 extrapolation into the future
+  frame map -> odom lag 0.42s
+---
+stamp:
+  sec: 1797935025
+  nanosec: 0
+level: 20
+name: lidar_node
+msg: 'lidar scan recovered'
+---
+stamp:
+  sec: 1797935040
+  nanosec: 0
+level: 30
+name: bms_node
+msg: 'battery undervoltage warning 43.0V'
+---
+stamp:
+  sec: 1797935048
+  nanosec: 0
+level: 40
+name: chassis_ctl
+msg: 'left track motor overcurrent 42A'
+---
+stamp:
+  sec: 1797935050
+  nanosec: 0
+level: 50
+name: chassis_ctl
+msg: 'emergency stop triggered by safety_relay'
+---
