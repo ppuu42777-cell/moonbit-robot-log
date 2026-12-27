@@ -4,13 +4,15 @@
 ///|
 priv struct CliConfig {
   inputs : Array[String]
+  compare_pair : (String, String)?
   output : String?
   rules_path : String?
-  format : String // "markdown" | "json" | "summary"
+  format : String // "markdown" | "json" | "csv" | "summary"
   demo : Bool
   show_help : Bool
   fail_on_fatal : Bool
   fail_on_error : Bool
+  fail_on_regression : Bool
   options : @app.Options
   filter : @app.Filter
 }
@@ -21,18 +23,23 @@ fn usage() -> String {
     #|ros2-log-timeline - ROS 2 robot log fault timeline & root-cause analyzer
     #|
     #|Usage:
-    #|  ros2-log-timeline [INPUT1.log INPUT2.log ...] [OPTIONS]
+    #|  ros2-log-timeline [INPUT1.log INPUT2.log ... | -] [OPTIONS]
+    #|  ros2-log-timeline --compare BASELINE.log CANDIDATE.log [OPTIONS]
     #|  ros2-log-timeline --demo [OPTIONS]
     #|
     #|With no INPUT files, the built-in synthetic sample log is analyzed.
+    #|Use `-` as INPUT to read raw ROS 2 logs from stdin.
     #|
     #|Output & CI options:
     #|  --demo                 analyze the built-in sample log
+    #|  --compare BASE CAND    compare baseline vs candidate run for regressions
     #|  --json                 output structured JSON instead of Markdown
+    #|  --csv                  output RFC-4180 CSV of fault entries
     #|  --summary              output concise one-screen terminal summary
     #|  -o, --output PATH      write report to PATH instead of stdout
     #|  --fail-on-fatal        exit with code 3 when any FATAL entry exists
     #|  --fail-on-error        exit with code 4 when any ERROR/FATAL exists
+    #|  --fail-on-regression   exit with code 5 when --compare verdict is REGRESSION
     #|
     #|Analysis & filtering options:
     #|  --rules FILE           load custom classification rules (`category: kw1, kw2`)
@@ -68,6 +75,7 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
   let inputs : Array[String] = []
   let nodes : Array[String] = []
   let categories : Array[@app.Category] = []
+  let mut compare_pair : (String, String)? = None
   let mut output : String? = None
   let mut rules_path : String? = None
   let mut format = "markdown"
@@ -75,6 +83,7 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
   let mut show_help = false
   let mut fail_on_fatal = false
   let mut fail_on_error = false
+  let mut fail_on_regression = false
   let defaults = @app.default_options()
   let mut merge_window_ms = defaults.merge_window_ms
   let mut silence_threshold_ms = defaults.silence_threshold_ms
@@ -98,6 +107,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
       show_help = true
     } else if arg == "--json" {
       format = "json"
+    } else if arg == "--csv" {
+      format = "csv"
     } else if arg == "--summary" {
       format = "summary"
     } else if arg == "--demo" {
@@ -106,6 +117,23 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
       fail_on_fatal = true
     } else if arg == "--fail-on-error" {
       fail_on_error = true
+    } else if arg == "--fail-on-regression" {
+      fail_on_regression = true
+    } else if arg == "--compare" {
+      match next_val(arg) {
+        Ok(base_path) =>
+          match next_val(arg) {
+            Ok(cand_path) => compare_pair = Some((base_path, cand_path))
+            Err(_) =>
+              return Err(
+                "option --compare requires BASELINE and CANDIDATE paths",
+              )
+          }
+        Err(_) =>
+          return Err("option --compare requires BASELINE and CANDIDATE paths")
+      }
+    } else if arg == "-" {
+      inputs.push("-")
     } else if arg == "-o" || arg == "--output" {
       match next_val(arg) {
         Ok(v) => output = Some(v)
@@ -193,6 +221,7 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
   }
   Ok({
     inputs,
+    compare_pair,
     output,
     rules_path,
     format,
@@ -200,9 +229,59 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     show_help,
     fail_on_fatal,
     fail_on_error,
+    fail_on_regression,
     options: { merge_window_ms, silence_threshold_ms, burst_min_count, },
     filter: { nodes, categories, min_level, from_offset_ms, to_offset_ms, },
   })
+}
+
+///|
+async fn write_stderr(msg : String) -> Unit {
+  @stdio.stderr.write(@utf8.encode("\{msg}\n")) catch {
+    _ => ()
+  }
+}
+
+///|
+async fn read_input_source(path : String) -> String {
+  if path == "-" {
+    let raw_bytes = @stdio.stdin.read_all() catch {
+      _ => {
+        write_stderr("error: failed to read stdin")
+        @env.exit(1)
+      }
+    }
+    @utf8.decode(raw_bytes) catch {
+      _ => {
+        write_stderr("error: stdin is not valid UTF-8")
+        @env.exit(1)
+      }
+    }
+  } else {
+    @fs.read_text(path) catch {
+      _ => {
+        write_stderr("error: cannot read \{path}")
+        @env.exit(1)
+      }
+    }
+  }
+}
+
+///|
+async fn emit_output(output : String?, rendered : String) -> Unit {
+  match output {
+    Some(path) =>
+      try {
+        @fs.write_text(path, rendered)
+        write_stderr("wrote \{path}")
+      } catch {
+        _ => {
+          write_stderr("error: cannot write \{path}")
+          @env.exit(1)
+        }
+      }
+    None => println(rendered)
+  }
 }
 
 ///|
@@ -210,8 +289,8 @@ async fn main {
   let cfg = match parse_args(@env.args()) {
     Ok(c) => c
     Err(msg) => {
-      println("error: \{msg}\n")
-      println(usage())
+      write_stderr("error: \{msg}\n")
+      write_stderr(usage())
       @env.exit(2)
     }
   }
@@ -223,7 +302,7 @@ async fn main {
     Some(rpath) => {
       let raw = @fs.read_text(rpath) catch {
         _ => {
-          println("error: cannot read rules file \{rpath}")
+          write_stderr("error: cannot read rules file \{rpath}")
           @env.exit(1)
         }
       }
@@ -231,42 +310,56 @@ async fn main {
     }
     None => []
   }
+  match cfg.compare_pair {
+    Some((base_path, cand_path)) => {
+      let base_text = read_input_source(base_path)
+      let cand_text = read_input_source(cand_path)
+      let base_report = @app.analyze_filtered(
+        @app.parse_log_with_rules(base_text, custom_rules),
+        cfg.options,
+        cfg.filter,
+      )
+      let cand_report = @app.analyze_filtered(
+        @app.parse_log_with_rules(cand_text, custom_rules),
+        cfg.options,
+        cfg.filter,
+      )
+      let diff = @app.compare_reports(base_report, cand_report)
+      let rendered = if cfg.format == "json" {
+        @app.render_comparison_json(diff)
+      } else if cfg.format == "summary" {
+        @app.render_comparison_summary(diff)
+      } else {
+        @app.render_comparison_markdown(diff)
+      }
+      emit_output(cfg.output, rendered)
+      if cfg.fail_on_regression && diff.verdict == "REGRESSION" {
+        @env.exit(5)
+      }
+      return
+    }
+    None => ()
+  }
   let parsed = if cfg.demo || cfg.inputs.is_empty() {
     @app.parse_log_with_rules(@app.sample_log(), custom_rules)
   } else {
     let texts : Array[String] = []
     for path in cfg.inputs {
-      let text = @fs.read_text(path) catch {
-        _ => {
-          println("error: cannot read \{path}")
-          @env.exit(1)
-        }
-      }
-      texts.push(text)
+      texts.push(read_input_source(path))
     }
     @app.parse_logs_with_rules(texts, custom_rules)
   }
   let report = @app.analyze_filtered(parsed, cfg.options, cfg.filter)
   let rendered = if cfg.format == "json" {
     @app.render_json(report)
+  } else if cfg.format == "csv" {
+    @app.render_csv(report)
   } else if cfg.format == "summary" {
     @app.render_summary(report)
   } else {
     @app.render_markdown(report)
   }
-  match cfg.output {
-    Some(path) =>
-      try {
-        @fs.write_text(path, rendered)
-        println("wrote \{path}")
-      } catch {
-        _ => {
-          println("error: cannot write \{path}")
-          @env.exit(1)
-        }
-      }
-    None => println(rendered)
-  }
+  emit_output(cfg.output, rendered)
   if cfg.fail_on_fatal && report.fatal_count > 0 {
     @env.exit(3)
   }

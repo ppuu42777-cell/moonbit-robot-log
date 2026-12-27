@@ -46,6 +46,11 @@ test "parse_args rejects invalid options cleanly" {
   @test.assert_eq(parse_args(["app", "--min-level", "bad"]) is Err(_), true)
   @test.assert_eq(parse_args(["app", "--from", "bad"]) is Err(_), true)
   @test.assert_eq(parse_args(["app", "--to", "bad"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--compare"]) is Err(_), true)
+  @test.assert_eq(
+    parse_args(["app", "--compare", "only_one.log"]) is Err(_),
+    true,
+  )
   for
     flag in [
       "-o", "--rules", "--merge-window", "--silence", "--burst", "--node", "--category",
@@ -53,4 +58,20 @@ test "parse_args rejects invalid options cleanly" {
     ] {
     @test.assert_eq(parse_args(["app", flag]) is Err(_), true)
   }
+}
+
+///|
+test "parse_args handles stdin dash, --csv, --compare, and --fail-on-regression" {
+  let stdin_res = parse_args(["ros2-log-timeline", "-", "--csv"])
+  guard stdin_res is Ok(scfg) else { fail("expected Ok for stdin") }
+  @test.assert_eq(scfg.inputs, ["-"])
+  @test.assert_eq(scfg.format, "csv")
+
+  let cmp_res = parse_args([
+    "ros2-log-timeline", "--compare", "v1.log", "v2.log", "--summary", "--fail-on-regression",
+  ])
+  guard cmp_res is Ok(ccfg) else { fail("expected Ok for compare") }
+  @test.assert_eq(ccfg.compare_pair, Some(("v1.log", "v2.log")))
+  @test.assert_eq(ccfg.format, "summary")
+  @test.assert_eq(ccfg.fail_on_regression, true)
 }

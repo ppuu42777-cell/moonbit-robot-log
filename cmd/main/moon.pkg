@@ -1,6 +1,8 @@
 import {
   "ppuu42777-cell/ros2-log-timeline" @app,
   "moonbitlang/core/async/fs",
+  "moonbitlang/core/async/stdio",
+  "moonbitlang/core/encoding/utf8",
   "moonbitlang/core/env",
 }
 
