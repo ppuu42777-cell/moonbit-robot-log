@@ -1,6 +1,7 @@
 # ros2-log-timeline
 
 [![CI](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml/badge.svg)](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.2.0-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 用 [MoonBit](https://www.moonbitlang.com)（`moonc >= 1.0.0-rc3`）编写的 ROS 2 机器人日志结构化分析与故障时间线工具：将杂乱的多节点日志解析为结构化事件，自动完成故障分类、重复报错合并、恢复检测、静默断档识别、分钟级故障率趋势分桶与**多子系统关联故障链诊断**，输出 Markdown / JSON / 终端摘要报告，并提供离线 WebAssembly 浏览器查看器。
