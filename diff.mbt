@@ -356,8 +356,16 @@ pub fn render_comparison_summary(diff : ComparisonReport) -> String {
     "ros2-log-timeline compare [\{diff.verdict}]: health \{diff.baseline_health_score}->\{diff.candidate_health_score} (\{signed_i32(diff.health_delta)}) | WARN \{signed_i32(diff.warn_delta)} ERROR \{signed_i32(diff.error_delta)} FATAL \{signed_i32(diff.fatal_delta)} | regressions=\{diff.regressions.length()} resolved=\{diff.resolved.length()}\n",
   )
   for d in diff.regressions {
+    let blv = match d.baseline_max_level {
+      Some(l) => l.name()
+      None => "none"
+    }
+    let clv = match d.candidate_max_level {
+      Some(l) => l.name()
+      None => "none"
+    }
     sb.write_string(
-      "  [-] \{d.status}: \{d.node} (\{d.category.id()}) \{d.baseline_count}->\{d.candidate_count} (\{opt_level_name(d.baseline_max_level)}->\{opt_level_name(d.candidate_max_level)})\n",
+      "  [-] \{d.status}: \{d.node} (\{d.category.id()}) \{d.baseline_count}->\{d.candidate_count} (\{blv} -> \{clv})\n",
     )
   }
   for d in diff.resolved {

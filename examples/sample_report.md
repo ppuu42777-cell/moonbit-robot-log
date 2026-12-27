@@ -12,6 +12,9 @@
 | 故障条目（WARN 及以上） | 11 |
 | 合并后故障事件 | 6 |
 | 静默间隔（>60.0s 无输出） | 1 |
+| 节点静默失联 | 4 |
+| 时钟跳变异常 | 0 |
+| 系统健康评分 | 3 / 100 |
 
 ## 级别统计
 
@@ -74,20 +77,29 @@
 
 ## 关联故障链诊断
 
-| 时段 | 模式 | 关联链路 | 涉及节点 |
-|---|---|---|---|
-| +00:12.300 ~ +00:32.500 | 感知异常引发定位/TF漂移 | lidar_driver (lidar) → slam_toolbox (localization_tf) | lidar_driver, slam_toolbox |
-| +01:00.000 ~ +01:17.000 | 电源异常关联底盘/电机故障 | battery_monitor (battery_power) → chassis_driver (actuator) → chassis_driver 触发急停 | battery_monitor, chassis_driver |
-| +01:15.200 ~ +01:17.000 | 子系统故障触发安全急停 | chassis_driver (actuator) → chassis_driver (emergency_stop) | chassis_driver |
-| +01:17.000 ~ +02:50.000 | 严重故障后系统失联/静默 | chassis_driver (FATAL emergency_stop) 后出现 93.0s 静默断档 | chassis_driver |
+| 时段 | 模式 | 关联链路 | 涉及节点 | 排障建议 |
+|---|---|---|---|---|
+| +00:12.300 ~ +00:32.500 | 感知异常引发定位/TF漂移 | lidar_driver (lidar) → slam_toolbox (localization_tf) | lidar_driver, slam_toolbox | 检查感知驱动帧率与网口/USB链路，核对传感器时钟同步与 tf2 缓存时长（transform_tolerance）。 |
+| +01:00.000 ~ +01:17.000 | 电源异常关联底盘/电机故障 | battery_monitor (battery_power) → chassis_driver (actuator) → chassis_driver 触发急停 | battery_monitor, chassis_driver | 检查电池电压压降、BMS 过流保护阈值与电机驱动器母线供电接线。 |
+| +01:15.200 ~ +01:17.000 | 子系统故障触发安全急停 | chassis_driver (actuator) → chassis_driver (emergency_stop) | chassis_driver | 先排查上游子系统故障根因（机械卡阻/过流/通信看门狗超时），再复位安全继电器。 |
+| +01:17.000 ~ +02:50.000 | 严重故障后系统失联/静默 | chassis_driver (FATAL emergency_stop) 后出现 93.0s 静默断档 | chassis_driver | 检查系统 dmesg / core dump、电源是否瞬断复位，并核实进程看门狗重启记录。 |
 
-## 故障率时间趋势
+## 故障率时间趋势（分桶宽度 60.0s）
 
 | 时间窗口 | WARN | ERROR | FATAL | 趋势 |
 |---|---|---|---|---|
 | +00:00.000 ~ +01:00.000 | 4 | 3 | 0 | ███████ |
 | +01:00.000 ~ +02:00.000 | 1 | 2 | 1 | ████ |
 | +02:00.000 ~ +03:00.000 | 0 | 0 | 0 | - |
+
+## 节点静默失联（其他节点仍活跃）
+
+| 节点 | 最后活跃 | 失联时长 | 末条级别 | 末条分类 |
+|---|---|---|---|---|
+| lidar_driver | +00:25.000 | 146.0s | INFO | 激光雷达 (lidar) |
+| slam_toolbox | +00:32.500 | 138.5s | WARN | 定位/TF (localization_tf) |
+| camera_driver | +00:48.000 | 123.0s | INFO | 相机 (camera) |
+| battery_monitor | +01:00.000 | 111.0s | WARN | 电源/电池 (battery_power) |
 
 ## 静默间隔（疑似卡死/崩溃/断电）
 

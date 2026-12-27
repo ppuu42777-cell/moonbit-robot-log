@@ -1,0 +1,7 @@
+[INFO] [1797936000.000] [lidar_driver]: lidar started
+[ERROR] [1797936010.000] [lidar_driver]: lidar pointcloud stream disconnected
+[ERROR] [1797936012.000] [lidar_driver]: lidar pointcloud stream disconnected
+[ERROR] [1797936014.000] [lidar_driver]: lidar pointcloud stream disconnected
+[INFO] [1797936020.000] [camera_driver]: camera started
+[INFO] [1797936030.000] [camera_driver]: camera stream ok
+[FATAL] [1797936045.000] [chassis_driver]: emergency stop triggered

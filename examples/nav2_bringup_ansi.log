@@ -1,0 +1,15 @@
+[component_container-2] [32m[INFO] [1797934000.000123456] [lidar_driver]: velodyne lidar started @ 10Hz[0m
+[component_container-2] [32m[INFO] [1797934000.500000000] [nav2_bt]: bt_navigator ready[0m
+[chassis_node-1] [32m[INFO] [1797934001.000000000] [chassis_driver]: chassis CAN bus initialized[0m
+[dds_router-3] [33m[WARN] [1797934010.250000000] [dds_bridge]: cyclonedds qos reliability mismatch, udp packet timeout[0m
+[component_container-2] [31m[ERROR] [1797934014.800000000] [lidar_driver]: lidar pointcloud stream disconnected[0m
+[component_container-2] [31m[ERROR] [1797934016.800000000] [lidar_driver]: lidar pointcloud stream disconnected[0m
+[component_container-2] [31m[ERROR] [1797934018.800000000] [lidar_driver]: lidar pointcloud stream disconnected[0m
+2026-12-22 10:07:05,120 [ERROR] [nav2_py_monitor]: unhandled exception in costmap callback
+  Traceback (most recent call last):
+    File "/opt/ros/jazzy/lib/python3.12/site-packages/tf2_ros/buffer.py", line 142, in lookup_transform
+    tf2.ExtrapolationException: Lookup would require extrapolation into the future
+[component_container-2] [31m[ERROR] [1797934030.000000000] [nav2_bt]: nav2 planner failed to find path, goal aborted[0m
+[chassis_node-1] [32m[INFO] [1797934060.000000000] [chassis_driver]: heartbeat ok, speed 0.0 m/s[0m
+[component_container-2] [32m[INFO] [1797934095.000000000] [nav2_bt]: bt_navigator waiting for new goal[0m
+[chassis_node-1] [32m[INFO] [1797934115.000000000] [chassis_driver]: heartbeat ok, battery 47.8 V[0m

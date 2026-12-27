@@ -173,3 +173,66 @@ test "10000-line multi-node stress test exercises O(N) indexing accurately" {
   @test.assert_eq(report.time_buckets.length() <= 60, true)
   @test.assert_eq(report.node_stats.length(), 18)
 }
+
+///|
+test "JSONL escapes, malformed edge cases, adaptive bucket tiers, and clock anomaly rendering" {
+  // All JSON escape sequences including lower/upper hex \uXXXX and nested structures
+  let ok_line = "{\"sec\": 1797933600, \"nanosec\": 500000000, \"level\": \"ERROR\", \"name\": \"n1\", \"msg\": \"a\\\\b\\/c\\r\\b\\f\\u004a\\u004F\", \"meta\": {\"arr\": [\"x\\\"y\", true, null]}}"
+  guard @ros2-log-timeline.parse_line(ok_line, 1) is Some(entry) else {
+    fail("expected valid JSONL")
+  }
+  @test.assert_eq(entry.message.contains("JO"), true)
+
+  // Malformed JSONL cases should return None safely
+  let bad_lines = [
+    "{\"sec\": 1, \"nanosec\": 1000000000, \"level\": 20, \"name\": \"n\", \"msg\": \"x\"}",
+    "{\"sec\": 1, \"level\": 20, \"name\": \"\", \"msg\": \"x\"}", "{\"sec\": 1, \"level\": 20, \"name\": \"n\", \"msg\": \"\\u12\"}",
+    "{\"sec\": 1, \"level\": 20, \"name\": \"n\", \"msg\": \"\\u12zz\"}", "{\"sec\": 1, \"level\": 20, \"name\": \"n\", \"msg\": \"\\q\"}",
+    "{\"sec\": 1, \"level\": 20, \"name\": \"n\", \"msg\": \"unterminated", "{\"stamp\": \"bad\", \"level\": 20, \"name\": \"n\", \"msg\": \"x\"}",
+    "{\"level\": 20, \"name\": \"n\", \"msg\": \"no_ts\"}", "{\"sec\" 1}", "1797933600.000 [NOTLEVEL] [n]: x",
+    "1797933600.000 [INFO] missing_node",
+  ]
+  for bad in bad_lines {
+    @test.assert_eq(@ros2-log-timeline.parse_line(bad, 1) is None, true)
+  }
+
+  // Adaptive bucket tiers across 3h (5m), 12h (15m), 2d (1h), 10d (6h), 30d (24h)
+  @test.assert_eq(
+    @ros2-log-timeline.choose_bucket_size_ms(10800000L, 60000L, 60),
+    300000L,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.choose_bucket_size_ms(43200000L, 60000L, 60),
+    900000L,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.choose_bucket_size_ms(172800000L, 60000L, 60),
+    3600000L,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.choose_bucket_size_ms(864000000L, 60000L, 60),
+    21600000L,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.choose_bucket_size_ms(2592000000L, 60000L, 60),
+    86400000L,
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.build_adaptive_time_buckets([], 60000L, 60).1.length(),
+    0,
+  )
+
+  // Multi-file clock anomalies rendered across Markdown, JSON, and summary + 0-floor health score
+  let f1 = "[INFO] [10.000] [n1]: rtc boot\n[FATAL] [1797933600.000] [n1]: emergency stop\n"
+  let f2 = "[FATAL] [1797933605.000] [n2]: emergency stop\n[ERROR] [1797933610.000] [n3]: lidar timeout\n[ERROR] [1797933611.000] [n3]: lidar timeout\n[ERROR] [1797933612.000] [n3]: lidar timeout\n[ERROR] [1797933613.000] [n4]: camera frame drop\n[ERROR] [1797933614.000] [n5]: motor stall\n[ERROR] [1797933615.000] [n6]: battery voltage low\n[ERROR] [1797933700.000] [n7]: tf2 extrapolation\n"
+  let rep = @ros2-log-timeline.analyze(@ros2-log-timeline.parse_logs([f1, f2]))
+  @test.assert_eq(rep.clock_anomalies.length(), 1)
+  @test.assert_eq(rep.health_score, 0)
+  let md = @ros2-log-timeline.render_markdown(rep)
+  @test.assert_eq(md.contains("时钟跳变异常"), true)
+  @test.assert_eq(md.contains("系统健康评分"), true)
+  let json = @ros2-log-timeline.render_json(rep)
+  @test.assert_eq(json.contains("\"clock_anomalies\""), true)
+  let sum = @ros2-log-timeline.render_summary(rep)
+  @test.assert_eq(sum.contains("Clock anomalies:"), true)
+}

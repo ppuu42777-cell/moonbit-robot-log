@@ -1,0 +1,7 @@
+[INFO] [1797936000.000] [lidar_driver]: lidar started
+[WARN] [1797936010.000] [lidar_driver]: lidar packet timeout
+[INFO] [1797936015.000] [lidar_driver]: lidar recovered
+[INFO] [1797936020.000] [camera_driver]: camera started
+[WARN] [1797936025.000] [camera_driver]: camera frame drop
+[INFO] [1797936030.000] [camera_driver]: camera stream resumed
+[INFO] [1797936040.000] [chassis_driver]: chassis ready

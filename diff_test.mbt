@@ -90,3 +90,33 @@ test "compare_reports returns STABLE for identical runs and tracks unchanged fau
   let json = @ros2-log-timeline.render_comparison_json(diff)
   @test.assert_eq(json.contains("\"verdict\": \"STABLE\""), true)
 }
+
+///|
+test "compare_reports aggregates repeated incidents and sorts ties by category" {
+  let base_log =
+    #|[WARN] [1797933600.000] [chassis]: motor stall
+    #|[ERROR] [1797933680.000] [chassis]: motor overcurrent
+  let cand_log =
+    #|[ERROR] [1797933600.000] [chassis]: motor stall
+    #|[ERROR] [1797933680.000] [chassis]: motor overcurrent
+    #|[ERROR] [1797933685.000] [chassis]: motor overcurrent
+    #|[FATAL] [1797933690.000] [chassis]: emergency stop triggered
+  let diff = @ros2-log-timeline.compare_reports(
+    @ros2-log-timeline.analyze_text(base_log),
+    @ros2-log-timeline.analyze_text(cand_log),
+  )
+  @test.assert_eq(diff.verdict, "REGRESSION")
+  @test.assert_eq(diff.regressions.length(), 2)
+  // Same node `chassis`: `actuator` sorts before `emergency_stop`
+  @test.assert_eq(diff.regressions[0].category, @ros2-log-timeline.Actuator)
+  @test.assert_eq(
+    diff.regressions[0].baseline_max_level,
+    Some(@ros2-log-timeline.Error),
+  )
+  @test.assert_eq(
+    diff.regressions[1].category,
+    @ros2-log-timeline.EmergencyStop,
+  )
+  let summary = @ros2-log-timeline.render_comparison_summary(diff)
+  @test.assert_eq(summary.contains("(none -> FATAL)"), true)
+}
