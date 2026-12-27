@@ -30,6 +30,21 @@ let output_md : Ref[Bytes] = Ref(b"")
 let output_csv : Ref[Bytes] = Ref(b"")
 
 ///|
+let output_svg : Ref[Bytes] = Ref(b"")
+
+///|
+let cmp_base_sb : StringBuilder = StringBuilder()
+
+///|
+let cmp_cand_sb : StringBuilder = StringBuilder()
+
+///|
+let cmp_base_sample : Ref[Bytes] = Ref(b"")
+
+///|
+let cmp_cand_sample : Ref[Bytes] = Ref(b"")
+
+///|
 #export_name("rlt_reset_input")
 pub fn rlt_reset_input() -> Unit {
   input_sb.reset()
@@ -104,10 +119,25 @@ pub fn rlt_set_filter_min_level(level_code : Int32) -> Unit {
 ///|
 #export_name("rlt_load_sample")
 pub fn rlt_load_sample() -> Unit {
+  rlt_load_preset(0)
+}
+
+///|
+/// Load one of the 4 built-in ROS 2 demonstration presets:
+/// 0 = Tracked robot field log, 1 = ANSI Nav2 + silent dropout,
+/// 2 = `ros2 topic echo /rosout` YAML stream, 3 = 1970->2026 clock jump.
+#export_name("rlt_load_preset")
+pub fn rlt_load_preset(preset_id : Int32) -> Unit {
+  let content = match preset_id {
+    1 => @app.sample_ansi_nav2_log()
+    2 => @app.sample_rosout_yaml_log()
+    3 => @app.sample_clock_jump_log()
+    _ => @app.sample_log()
+  }
   input_sb.reset()
   file_buffers.clear()
-  input_sb.write_string(@app.sample_log())
-  output_md.val = @utf8.encode(@app.sample_log())
+  input_sb.write_string(content)
+  output_md.val = @utf8.encode(content)
 }
 
 ///|
@@ -194,6 +224,7 @@ pub fn rlt_analyze(
   output_json.val = @utf8.encode(@app.render_json(report))
   output_md.val = @utf8.encode(@app.render_markdown(report))
   output_csv.val = @utf8.encode(@app.render_csv(report))
+  output_svg.val = @utf8.encode(@app.render_svg_timeline(report))
   report.total_entries
 }
 
@@ -240,6 +271,139 @@ pub fn rlt_get_csv_len() -> Int32 {
 pub fn rlt_get_csv_byte(index : Int32) -> Int32 {
   if index >= 0 && index < output_csv.val.length() {
     output_csv.val[index].to_int()
+  } else {
+    0
+  }
+}
+
+///|
+#export_name("rlt_get_svg_len")
+pub fn rlt_get_svg_len() -> Int32 {
+  output_svg.val.length()
+}
+
+///|
+#export_name("rlt_get_svg_byte")
+pub fn rlt_get_svg_byte(index : Int32) -> Int32 {
+  if index >= 0 && index < output_svg.val.length() {
+    output_svg.val[index].to_int()
+  } else {
+    0
+  }
+}
+
+///|
+#export_name("rlt_reset_compare")
+pub fn rlt_reset_compare() -> Unit {
+  cmp_base_sb.reset()
+  cmp_cand_sb.reset()
+}
+
+///|
+#export_name("rlt_push_compare_base_char")
+pub fn rlt_push_compare_base_char(code_point : Int32) -> Unit {
+  if code_point.to_char() is Some(ch) {
+    cmp_base_sb.write_char(ch)
+  }
+}
+
+///|
+#export_name("rlt_push_compare_cand_char")
+pub fn rlt_push_compare_cand_char(code_point : Int32) -> Unit {
+  if code_point.to_char() is Some(ch) {
+    cmp_cand_sb.write_char(ch)
+  }
+}
+
+///|
+#export_name("rlt_load_compare_sample")
+pub fn rlt_load_compare_sample() -> Unit {
+  let (base_txt, cand_txt) = @app.sample_regression_pair()
+  cmp_base_sb.reset()
+  cmp_cand_sb.reset()
+  cmp_base_sb.write_string(base_txt)
+  cmp_cand_sb.write_string(cand_txt)
+  cmp_base_sample.val = @utf8.encode(base_txt)
+  cmp_cand_sample.val = @utf8.encode(cand_txt)
+}
+
+///|
+#export_name("rlt_get_compare_base_len")
+pub fn rlt_get_compare_base_len() -> Int32 {
+  cmp_base_sample.val.length()
+}
+
+///|
+#export_name("rlt_get_compare_base_byte")
+pub fn rlt_get_compare_base_byte(index : Int32) -> Int32 {
+  if index >= 0 && index < cmp_base_sample.val.length() {
+    cmp_base_sample.val[index].to_int()
+  } else {
+    0
+  }
+}
+
+///|
+#export_name("rlt_get_compare_cand_len")
+pub fn rlt_get_compare_cand_len() -> Int32 {
+  cmp_cand_sample.val.length()
+}
+
+///|
+#export_name("rlt_get_compare_cand_byte")
+pub fn rlt_get_compare_cand_byte(index : Int32) -> Int32 {
+  if index >= 0 && index < cmp_cand_sample.val.length() {
+    cmp_cand_sample.val[index].to_int()
+  } else {
+    0
+  }
+}
+
+///|
+/// Compare buffered baseline vs candidate logs and populate JSON & Markdown diff buffers.
+/// Returns 1 when verdict is REGRESSION, 0 otherwise.
+#export_name("rlt_compare")
+pub fn rlt_compare(
+  merge_window_sec : Int32,
+  silence_sec : Int32,
+  burst_min : Int32,
+) -> Int32 {
+  let raw_rules = rules_sb.to_string()
+  let rules = if raw_rules.trim().is_empty() {
+    []
+  } else {
+    @app.parse_rules_text(raw_rules)
+  }
+  let opts : @app.Options = {
+    merge_window_ms: if merge_window_sec > 0 {
+      merge_window_sec.to_int64() * 1000L
+    } else {
+      30000L
+    },
+    silence_threshold_ms: if silence_sec > 0 {
+      silence_sec.to_int64() * 1000L
+    } else {
+      60000L
+    },
+    burst_min_count: if burst_min > 0 {
+      burst_min
+    } else {
+      3
+    },
+  }
+  let b_rep = @app.analyze_with(
+    @app.parse_log_with_rules(cmp_base_sb.to_string(), rules),
+    opts,
+  )
+  let c_rep = @app.analyze_with(
+    @app.parse_log_with_rules(cmp_cand_sb.to_string(), rules),
+    opts,
+  )
+  let diff = @app.compare_reports(b_rep, c_rep)
+  output_json.val = @utf8.encode(@app.render_comparison_json(diff))
+  output_md.val = @utf8.encode(@app.render_comparison_markdown(diff))
+  if diff.verdict == "REGRESSION" {
+    1
   } else {
     0
   }

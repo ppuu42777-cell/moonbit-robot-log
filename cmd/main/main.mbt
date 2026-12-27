@@ -7,7 +7,7 @@ priv struct CliConfig {
   compare_pair : (String, String)?
   output : String?
   rules_path : String?
-  format : String // "markdown" | "json" | "csv" | "summary"
+  format : String // "markdown" | "json" | "csv" | "svg" | "summary"
   demo : Bool
   show_help : Bool
   fail_on_fatal : Bool
@@ -35,6 +35,7 @@ fn usage() -> String {
     #|  --compare BASE CAND    compare baseline vs candidate run for regressions
     #|  --json                 output structured JSON instead of Markdown
     #|  --csv                  output RFC-4180 CSV of fault entries
+    #|  --svg                  output standalone vector SVG swimlane timeline
     #|  --summary              output concise one-screen terminal summary
     #|  -o, --output PATH      write report to PATH instead of stdout
     #|  --fail-on-fatal        exit with code 3 when any FATAL entry exists
@@ -109,6 +110,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
       format = "json"
     } else if arg == "--csv" {
       format = "csv"
+    } else if arg == "--svg" {
+      format = "svg"
     } else if arg == "--summary" {
       format = "summary"
     } else if arg == "--demo" {
@@ -354,6 +357,8 @@ async fn main {
     @app.render_json(report)
   } else if cfg.format == "csv" {
     @app.render_csv(report)
+  } else if cfg.format == "svg" {
+    @app.render_svg_timeline(report)
   } else if cfg.format == "summary" {
     @app.render_summary(report)
   } else {

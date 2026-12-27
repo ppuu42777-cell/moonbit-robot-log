@@ -67,6 +67,10 @@ test "parse_args handles stdin dash, --csv, --compare, and --fail-on-regression"
   @test.assert_eq(scfg.inputs, ["-"])
   @test.assert_eq(scfg.format, "csv")
 
+  let svg_res = parse_args(["ros2-log-timeline", "--demo", "--svg"])
+  guard svg_res is Ok(vcfg) else { fail("expected Ok for svg") }
+  @test.assert_eq(vcfg.format, "svg")
+
   let cmp_res = parse_args([
     "ros2-log-timeline", "--compare", "v1.log", "v2.log", "--summary", "--fail-on-regression",
   ])

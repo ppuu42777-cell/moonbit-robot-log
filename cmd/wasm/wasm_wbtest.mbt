@@ -8,10 +8,41 @@ test "wasm bridge analyzes sample log and populates UTF-8 JSON, Markdown, and CS
   @test.assert_eq(rlt_get_json_len() > 200, true)
   @test.assert_eq(rlt_get_md_len() > 200, true)
   @test.assert_eq(rlt_get_csv_len() > 100, true)
+  @test.assert_eq(rlt_get_svg_len() > 500, true)
   @test.assert_eq(rlt_get_json_byte(0), '{'.to_int())
   @test.assert_eq(rlt_get_csv_byte(0), 'l'.to_int())
+  @test.assert_eq(rlt_get_svg_byte(0), '<'.to_int())
   @test.assert_eq(rlt_get_md_byte(0), '#'.to_int())
   @test.assert_eq(rlt_get_csv_byte(-1), 0)
+  @test.assert_eq(rlt_get_svg_byte(-1), 0)
+}
+
+///|
+test "wasm bridge presets and version regression compare work end-to-end" {
+  rlt_reset_rules()
+  rlt_reset_filter()
+  rlt_load_preset(1)
+  @test.assert_eq(rlt_analyze(30, 60, 3), 12)
+  rlt_load_preset(2)
+  @test.assert_eq(rlt_analyze(30, 60, 3), 9)
+  rlt_load_preset(3)
+  @test.assert_eq(rlt_analyze(30, 60, 3), 6)
+
+  rlt_load_compare_sample()
+  @test.assert_eq(rlt_get_compare_base_len() > 50, true)
+  @test.assert_eq(rlt_get_compare_cand_len() > 50, true)
+  @test.assert_eq(rlt_get_compare_base_byte(0), '['.to_int())
+  @test.assert_eq(rlt_get_compare_cand_byte(0), '['.to_int())
+  @test.assert_eq(rlt_compare(30, 60, 3), 1)
+  @test.assert_eq(rlt_get_json_len() > 100, true)
+  @test.assert_eq(rlt_get_md_len() > 100, true)
+
+  rlt_reset_compare()
+  for c in "[INFO] [1797933600.000] [n]: ok\n" {
+    rlt_push_compare_base_char(c.to_int())
+    rlt_push_compare_cand_char(c.to_int())
+  }
+  @test.assert_eq(rlt_compare(30, 60, 3), 0)
 }
 
 ///|
