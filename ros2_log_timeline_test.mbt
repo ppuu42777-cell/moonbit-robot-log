@@ -195,3 +195,37 @@ test "offset formatting" {
   @test.assert_eq(@ros2-log-timeline.format_offset_ms(3723000L), "+1:02:03.000")
   @test.assert_eq(@ros2-log-timeline.format_duration_s(93000L), "93.0s")
 }
+
+///|
+test "parse ISO timestamp with timezone offset normalizes to UTC" {
+  // Both represent the exact same instant (1797933600250 ms)
+  let log =
+    #|[2026-12-22T18:00:01.000+08:00] [ERROR] [lidar_driver]: lidar timeout
+    #|[2026-12-22T10:00:00.250Z] [INFO] [lidar_driver]: lidar started
+    #|[2026-12-22T05:00:02.500-05:00] [INFO] [lidar_driver]: lidar recovered
+  let report = @ros2-log-timeline.analyze_text(log)
+  @test.assert_eq(report.total_entries, 3)
+  @test.assert_eq(report.duration_ms, 2250L)
+  @test.assert_eq(report.incidents.length(), 1)
+  @test.assert_eq(report.incidents[0].recovered, true)
+  @test.assert_eq(report.incidents[0].recovery_ms, Some(1500L))
+}
+
+///|
+test "parse_logs merges multiple node logs chronologically without leaking continuations" {
+  let lidar_log =
+    #|[INFO] [1797933600.000] [lidar_driver]: lidar started
+    #|[ERROR] [1797933610.000] [lidar_driver]: lidar packet timeout
+  let chassis_log =
+    #|=== chassis log banner ===
+    #|[INFO] [1797933605.000] [chassis_driver]: chassis ready
+    #|[FATAL] [1797933615.000] [chassis_driver]: emergency stop triggered
+  let parsed = @ros2-log-timeline.parse_logs([lidar_log, chassis_log])
+  @test.assert_eq(parsed.entries.length(), 4)
+  @test.assert_eq(parsed.unparsed_lines.length(), 1)
+  @test.assert_eq(parsed.continuation_lines, 0)
+  @test.assert_eq(parsed.entries[0].node, "lidar_driver")
+  @test.assert_eq(parsed.entries[1].node, "chassis_driver")
+  @test.assert_eq(parsed.entries[2].node, "lidar_driver")
+  @test.assert_eq(parsed.entries[3].node, "chassis_driver")
+}

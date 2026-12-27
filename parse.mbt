@@ -74,10 +74,62 @@ fn days_from_civil(year : Int64, month : Int64, day : Int64) -> Int64 {
 }
 
 ///|
-/// Parse `YYYY-MM-DD HH:MM:SS[.mmm]` (or with `T`) as UTC into epoch ms.
+/// Return true when `year` is a Gregorian leap year.
+fn is_leap_year(year : Int64) -> Bool {
+  (year % 4L == 0L && year % 100L != 0L) || year % 400L == 0L
+}
+
+///|
+/// Valid day count for a Gregorian `(year, month)`.
+fn days_in_month(year : Int64, month : Int64) -> Int64 {
+  match month {
+    1L | 3L | 5L | 7L | 8L | 10L | 12L => 31L
+    4L | 6L | 9L | 11L => 30L
+    2L => if is_leap_year(year) { 29L } else { 28L }
+    _ => 0L
+  }
+}
+
+///|
+/// Parse an optional ISO-8601 timezone suffix (`Z`, `z`, `+HH:MM`, `-HH:MM`,
+/// `+HHMM`, `-HHMM`, `+HH`, `-HH`) into an offset in milliseconds from UTC.
+/// Empty string returns `Some(0L)` (bare timestamp treated as UTC).
+fn parse_tz_offset_ms(suffix : String) -> Int64? {
+  if suffix.is_empty() || suffix == "Z" || suffix == "z" {
+    return Some(0L)
+  }
+  let sign : Int64 = if suffix.has_prefix("+") {
+    1L
+  } else if suffix.has_prefix("-") {
+    -1L
+  } else {
+    return None
+  }
+  let body = suffix[1:].to_owned()
+  let (h_str, m_str) = if body.length() == 5 &&
+    body[2] == ':'.to_int().to_uint16() {
+    (body[0:2].to_owned(), body[3:5].to_owned())
+  } else if body.length() == 4 {
+    (body[0:2].to_owned(), body[2:4].to_owned())
+  } else if body.length() == 2 {
+    (body, "00")
+  } else {
+    return None
+  }
+  guard parse_uint(h_str) is Some(hours) else { return None }
+  guard parse_uint(m_str) is Some(minutes) else { return None }
+  if hours > 23L || minutes > 59L {
+    return None
+  }
+  Some(sign * (hours * 60L + minutes) * 60000L)
+}
+
+///|
+/// Parse `YYYY-MM-DD[T| ]HH:MM:SS[.frac][Z|±HH[:MM]]` into UTC epoch ms.
+/// Bare timestamps without a timezone designator default to UTC.
 fn parse_iso_ms(text : String) -> Int64? {
   let t = text.trim().to_owned()
-  // Fixed layout: 0123456789012345678
+  // Fixed prefix: 0123456789012345678
   //               YYYY-MM-DD HH:MM:SS
   if t.length() < 19 {
     return None
@@ -98,22 +150,28 @@ fn parse_iso_ms(text : String) -> Int64? {
   guard parse_uint(t[11:13].to_owned()) is Some(hour) else { return None }
   guard parse_uint(t[14:16].to_owned()) is Some(minute) else { return None }
   guard parse_uint(t[17:19].to_owned()) is Some(second) else { return None }
+  let max_day = days_in_month(year, month)
   if month < 1L ||
     month > 12L ||
     day < 1L ||
-    day > 31L ||
+    day > max_day ||
     hour > 23L ||
     minute > 59L ||
     second > 60L {
     return None
   }
   let mut ms : Int64 = 0L
-  if t.length() > 19 {
-    if t[19] != '.'.to_int().to_uint16() {
-      return None
+  let mut pos = 19
+  if pos < t.length() && t[pos] == '.'.to_int().to_uint16() {
+    pos = pos + 1
+    let frac_start = pos
+    while pos < t.length() &&
+          t[pos] >= '0'.to_int().to_uint16() &&
+          t[pos] <= '9'.to_int().to_uint16() {
+      pos = pos + 1
     }
-    let frac = t[20:].to_owned()
-    if frac.is_empty() || !frac.all(is_digit) {
+    let frac = t[frac_start:pos].to_owned()
+    if frac.is_empty() {
       return None
     }
     let padded = if frac.length() >= 3 {
@@ -124,8 +182,13 @@ fn parse_iso_ms(text : String) -> Int64? {
     guard parse_uint(padded) is Some(parsed_ms) else { return None }
     ms = parsed_ms
   }
+  let tz_suffix = if pos < t.length() { t[pos:].to_owned() } else { "" }
+  guard parse_tz_offset_ms(tz_suffix) is Some(tz_offset_ms) else { return None }
   let days = days_from_civil(year, month, day)
-  Some(((days * 24L + hour) * 60L + minute) * 60000L + second * 1000L + ms)
+  let local_ms = ((days * 24L + hour) * 60L + minute) * 60000L +
+    second * 1000L +
+    ms
+  Some(local_ms - tz_offset_ms)
 }
 
 ///|
@@ -301,6 +364,38 @@ pub fn parse_log(text : String) -> ParseResult {
   // A trailing newline produces one phantom empty line; do not count it.
   if text.has_suffix("\n") && total_lines > 0 {
     total_lines = total_lines - 1
+  }
+  entries.sort_by((a, b) => {
+    let by_ts = a.timestamp_ms.compare(b.timestamp_ms)
+    if by_ts != 0 {
+      by_ts
+    } else {
+      a.line_no.compare(b.line_no)
+    }
+  })
+  { entries, total_lines, unparsed_lines: unparsed, continuation_lines, }
+}
+
+///|
+/// Parse and chronologically merge multiple independent log texts (for example,
+/// separate per-node log files from a multi-process ROS 2 launch).
+/// Continuation lines are kept strictly inside their own source log so a boot
+/// banner in file B never attaches to the last record of file A.
+pub fn parse_logs(texts : Array[String]) -> ParseResult {
+  let entries : Array[LogEntry] = []
+  let unparsed : Array[String] = []
+  let mut total_lines = 0
+  let mut continuation_lines = 0
+  for text in texts {
+    let part = parse_log(text)
+    total_lines = total_lines + part.total_lines
+    continuation_lines = continuation_lines + part.continuation_lines
+    for line in part.unparsed_lines {
+      unparsed.push(line)
+    }
+    for entry in part.entries {
+      entries.push(entry)
+    }
   }
   entries.sort_by((a, b) => {
     let by_ts = a.timestamp_ms.compare(b.timestamp_ms)

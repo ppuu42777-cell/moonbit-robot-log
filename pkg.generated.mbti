@@ -1,4 +1,4 @@
-// Generated using `moon info`, DON'T EDIT IT
+// Generated file, DON'T EDIT IT
 package "ppuu42777-cell/ros2-log-timeline"
 
 import {
@@ -25,6 +25,8 @@ pub fn parse_level(String) -> Level?
 pub fn parse_line(String, Int32) -> LogEntry?
 
 pub fn parse_log(String) -> ParseResult
+
+pub fn parse_logs(Array[String]) -> ParseResult
 
 pub fn render_json(Report) -> String
 
