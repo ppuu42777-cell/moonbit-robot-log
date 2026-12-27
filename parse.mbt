@@ -380,10 +380,14 @@ fn compare_entries(a : LogEntry, b : LogEntry) -> Int32 {
 
 ///|
 /// Parse a whole log text using custom classification rules before built-ins.
+/// Automatically detects `ros2 topic echo /rosout` multi-document YAML streams.
 pub fn parse_log_with_rules(
   text : String,
   custom_rules : Array[ClassificationRule],
 ) -> ParseResult {
+  if looks_like_rosout_yaml(text) {
+    return parse_rosout_yaml_stream_with_rules(text, custom_rules)
+  }
   let entries : Array[LogEntry] = []
   let unparsed : Array[String] = []
   let clock_anomalies : Array[ClockAnomaly] = []
