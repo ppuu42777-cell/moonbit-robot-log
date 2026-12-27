@@ -1,0 +1,6 @@
+[2026-12-26T18:00:00.000+08:00] [INFO] [mid360_node]: livox mid360 driver started
+[2026-12-26T18:00:08.200+08:00] [WARN] [mid360_node]: mid360 udp packet timeout
+[2026-12-26T18:00:09.200+08:00] [ERROR] [mid360_node]: mid360 scan stream stalled
+[2026-12-26T18:00:10.200+08:00] [ERROR] [mid360_node]: mid360 scan stream stalled
+[2026-12-26T18:00:16.500+08:00] [INFO] [mid360_node]: mid360 scan stream recovered
+[2026-12-26T18:00:22.000+08:00] [ERROR] [front_cam]: hikrobot mv_usb transfer reset

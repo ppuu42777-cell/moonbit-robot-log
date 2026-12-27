@@ -1,0 +1,4 @@
+# Vendor-specific robot sensor rules for multi-node field test
+lidar: mid360, livox
+camera: hikrobot, mv_usb
+actuator: vesc, track_esc

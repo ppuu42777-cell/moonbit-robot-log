@@ -1,0 +1,6 @@
+[2026-12-26T10:00:01.000Z] [INFO] [chassis_ctl]: vesc controller initialized
+[2026-12-26T10:00:14.000Z] [WARN] [slam_node]: tf2 extrapolation into the future
+[2026-12-26T10:00:25.000Z] [WARN] [bms_node]: battery voltage dropped to 43.2V
+[2026-12-26T10:00:31.000Z] [ERROR] [chassis_ctl]: vesc right drive overcurrent 44A
+[2026-12-26T10:00:33.000Z] [FATAL] [chassis_ctl]: emergency stop latched by safety relay
+[2026-12-26T10:01:45.000Z] [INFO] [chassis_ctl]: vesc controller restarted and ready

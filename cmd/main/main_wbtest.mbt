@@ -1,0 +1,31 @@
+///|
+test "parse_args handles multi-file, thresholds, filters, rules, and CI flags" {
+  let res = parse_args([
+    "ros2-log-timeline", "lidar.log", "chassis.log", "--json", "--rules", "rules.txt",
+    "--merge-window", "15", "--silence", "45", "--burst", "4", "--node", "lidar_driver",
+    "--category", "lidar", "--min-level", "WARN", "--from", "5", "--to", "120", "--fail-on-fatal",
+    "-o", "out.json",
+  ])
+  guard res is Ok(cfg) else { fail("expected Ok") }
+  @test.assert_eq(cfg.inputs.length(), 2)
+  @test.assert_eq(cfg.format, "json")
+  @test.assert_eq(cfg.rules_path, Some("rules.txt"))
+  @test.assert_eq(cfg.output, Some("out.json"))
+  @test.assert_eq(cfg.options.merge_window_ms, 15000L)
+  @test.assert_eq(cfg.options.silence_threshold_ms, 45000L)
+  @test.assert_eq(cfg.options.burst_min_count, 4)
+  @test.assert_eq(cfg.filter.nodes, ["lidar_driver"])
+  @test.assert_eq(cfg.filter.categories, [@app.Lidar])
+  @test.assert_eq(cfg.filter.min_level, Some(@app.Warn))
+  @test.assert_eq(cfg.filter.from_offset_ms, Some(5000L))
+  @test.assert_eq(cfg.filter.to_offset_ms, Some(120000L))
+  @test.assert_eq(cfg.fail_on_fatal, true)
+}
+
+///|
+test "parse_args rejects invalid options cleanly" {
+  @test.assert_eq(parse_args(["app", "--unknown"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--category", "nope"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "--merge-window", "abc"]) is Err(_), true)
+  @test.assert_eq(parse_args(["app", "-o"]) is Err(_), true)
+}

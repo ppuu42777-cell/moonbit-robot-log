@@ -4,6 +4,10 @@ import {
   "moonbitlang/core/env",
 }
 
+import {
+  "moonbitlang/core/test",
+} for "wbtest"
+
 pkgtype(kind: "executable")
 
 options(

@@ -1,82 +1,260 @@
 ///|
-/// ros2-log-timeline CLI.
-///
-/// Usage:
-///   moon run cmd/main                     # demo on the built-in sample log
-///   moon run cmd/main -- robot.log        # Markdown report to stdout
-///   moon run cmd/main -- robot.log --json
-///   moon run cmd/main -- robot.log -o report.md
-///   moon run cmd/main -- --demo --json -o report.json
+/// ros2-log-timeline CLI (native).
+
+///|
+priv struct CliConfig {
+  inputs : Array[String]
+  output : String?
+  rules_path : String?
+  format : String // "markdown" | "json" | "summary"
+  demo : Bool
+  show_help : Bool
+  fail_on_fatal : Bool
+  fail_on_error : Bool
+  options : @app.Options
+  filter : @app.Filter
+}
 
 ///|
 fn usage() -> String {
   (
-    #|ros2-log-timeline - ROS 2 robot log fault timeline report
+    #|ros2-log-timeline - ROS 2 robot log fault timeline & root-cause analyzer
     #|
     #|Usage:
-    #|  ros2-log-timeline [INPUT.log] [--json] [-o OUTPUT]
-    #|  ros2-log-timeline --demo [--json] [-o OUTPUT]
+    #|  ros2-log-timeline [INPUT1.log INPUT2.log ...] [OPTIONS]
+    #|  ros2-log-timeline --demo [OPTIONS]
     #|
-    #|With no INPUT, the built-in synthetic sample log is analyzed.
-    #|Options:
-    #|  --demo       analyze the built-in sample log
-    #|  --json       output JSON instead of Markdown
-    #|  -o OUTPUT    write the report to OUTPUT instead of stdout
-    #|  -h, --help   show this help
+    #|With no INPUT files, the built-in synthetic sample log is analyzed.
+    #|
+    #|Output & CI options:
+    #|  --demo                 analyze the built-in sample log
+    #|  --json                 output structured JSON instead of Markdown
+    #|  --summary              output concise one-screen terminal summary
+    #|  -o, --output PATH      write report to PATH instead of stdout
+    #|  --fail-on-fatal        exit with code 3 when any FATAL entry exists
+    #|  --fail-on-error        exit with code 4 when any ERROR/FATAL exists
+    #|
+    #|Analysis & filtering options:
+    #|  --rules FILE           load custom classification rules (`category: kw1, kw2`)
+    #|  --merge-window SEC     incident merge window in seconds (default: 30)
+    #|  --silence SEC          silence gap threshold in seconds (default: 60)
+    #|  --burst N              minimum fault count for burst flag (default: 3)
+    #|  --node NAME            keep only entries from NODE (repeatable)
+    #|  --category ID          keep only entries in CATEGORY (repeatable)
+    #|  --min-level LEVEL      keep only LEVEL and above (DEBUG/INFO/WARN/ERROR/FATAL)
+    #|  --from SEC             keep entries at or after +SEC from log start
+    #|  --to SEC               keep entries at or before +SEC from log start
+    #|  -h, --help             show this help
   )
 }
 
 ///|
-async fn main {
-  let argv = @env.args()
-  let mut input : String? = None
+fn parse_pos_int64(text : String) -> Int64? {
+  if text.is_empty() {
+    return None
+  }
+  let mut val = 0L
+  for c in text {
+    if c < '0' || c > '9' {
+      return None
+    }
+    val = val * 10L + (c.to_int() - '0'.to_int()).to_int64()
+  }
+  Some(val)
+}
+
+///|
+fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
+  let inputs : Array[String] = []
+  let nodes : Array[String] = []
+  let categories : Array[@app.Category] = []
   let mut output : String? = None
-  let mut json = false
+  let mut rules_path : String? = None
+  let mut format = "markdown"
   let mut demo = false
+  let mut show_help = false
+  let mut fail_on_fatal = false
+  let mut fail_on_error = false
+  let defaults = @app.default_options()
+  let mut merge_window_ms = defaults.merge_window_ms
+  let mut silence_threshold_ms = defaults.silence_threshold_ms
+  let mut burst_min_count = defaults.burst_min_count
+  let mut min_level : @app.Level? = None
+  let mut from_offset_ms : Int64? = None
+  let mut to_offset_ms : Int64? = None
+
   let mut i = 1
   while i < argv.length() {
     let arg = argv[i]
-    if arg == "-h" || arg == "--help" {
-      println(usage())
-      return
-    } else if arg == "--json" {
-      json = true
-    } else if arg == "--demo" {
-      demo = true
-    } else if arg == "-o" {
+    let next_val = fn(flag : String) -> Result[String, String] {
       i = i + 1
       if i >= argv.length() {
-        println("error: -o needs an output path\n")
-        println(usage())
-        @env.exit(2)
+        Err("option \{flag} requires a value")
+      } else {
+        Ok(argv[i])
       }
-      output = Some(argv[i])
+    }
+    if arg == "-h" || arg == "--help" {
+      show_help = true
+    } else if arg == "--json" {
+      format = "json"
+    } else if arg == "--summary" {
+      format = "summary"
+    } else if arg == "--demo" {
+      demo = true
+    } else if arg == "--fail-on-fatal" {
+      fail_on_fatal = true
+    } else if arg == "--fail-on-error" {
+      fail_on_error = true
+    } else if arg == "-o" || arg == "--output" {
+      match next_val(arg) {
+        Ok(v) => output = Some(v)
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--rules" {
+      match next_val(arg) {
+        Ok(v) => rules_path = Some(v)
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--merge-window" {
+      match next_val(arg) {
+        Ok(v) =>
+          match parse_pos_int64(v) {
+            Some(sec) => merge_window_ms = sec * 1000L
+            None => return Err("invalid --merge-window seconds: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--silence" {
+      match next_val(arg) {
+        Ok(v) =>
+          match parse_pos_int64(v) {
+            Some(sec) => silence_threshold_ms = sec * 1000L
+            None => return Err("invalid --silence seconds: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--burst" {
+      match next_val(arg) {
+        Ok(v) =>
+          match parse_pos_int64(v) {
+            Some(n) if n >= 1L => burst_min_count = n.to_int()
+            _ => return Err("invalid --burst count: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--node" {
+      match next_val(arg) {
+        Ok(v) => nodes.push(v)
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--category" {
+      match next_val(arg) {
+        Ok(v) =>
+          match @app.parse_category(v) {
+            Some(cat) => categories.push(cat)
+            None => return Err("unknown --category: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--min-level" {
+      match next_val(arg) {
+        Ok(v) =>
+          match @app.parse_level(v) {
+            Some(lv) => min_level = Some(lv)
+            None => return Err("unknown --min-level: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--from" {
+      match next_val(arg) {
+        Ok(v) =>
+          match parse_pos_int64(v) {
+            Some(sec) => from_offset_ms = Some(sec * 1000L)
+            None => return Err("invalid --from seconds: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
+    } else if arg == "--to" {
+      match next_val(arg) {
+        Ok(v) =>
+          match parse_pos_int64(v) {
+            Some(sec) => to_offset_ms = Some(sec * 1000L)
+            None => return Err("invalid --to seconds: \{v}")
+          }
+        Err(e) => return Err(e)
+      }
     } else if arg.has_prefix("-") {
-      println("error: unknown option \{arg}\n")
-      println(usage())
-      @env.exit(2)
+      return Err("unknown option \{arg}")
     } else {
-      input = Some(arg)
+      inputs.push(arg)
     }
     i = i + 1
   }
-  let text = match input {
-    Some(path) if !demo =>
-      @fs.read_text(path) catch {
+  Ok({
+    inputs,
+    output,
+    rules_path,
+    format,
+    demo,
+    show_help,
+    fail_on_fatal,
+    fail_on_error,
+    options: { merge_window_ms, silence_threshold_ms, burst_min_count, },
+    filter: { nodes, categories, min_level, from_offset_ms, to_offset_ms, },
+  })
+}
+
+///|
+async fn main {
+  let cfg = match parse_args(@env.args()) {
+    Ok(c) => c
+    Err(msg) => {
+      println("error: \{msg}\n")
+      println(usage())
+      @env.exit(2)
+    }
+  }
+  if cfg.show_help {
+    println(usage())
+    return
+  }
+  let custom_rules = match cfg.rules_path {
+    Some(rpath) => {
+      let raw = @fs.read_text(rpath) catch {
+        _ => {
+          println("error: cannot read rules file \{rpath}")
+          @env.exit(1)
+        }
+      }
+      @app.parse_rules_text(raw)
+    }
+    None => []
+  }
+  let parsed = if cfg.demo || cfg.inputs.is_empty() {
+    @app.parse_log_with_rules(@app.sample_log(), custom_rules)
+  } else {
+    let texts : Array[String] = []
+    for path in cfg.inputs {
+      let text = @fs.read_text(path) catch {
         _ => {
           println("error: cannot read \{path}")
           @env.exit(1)
         }
       }
-    _ => @app.sample_log()
+      texts.push(text)
+    }
+    @app.parse_logs_with_rules(texts, custom_rules)
   }
-  let report = @app.analyze_text(text)
-  let rendered = if json {
+  let report = @app.analyze_filtered(parsed, cfg.options, cfg.filter)
+  let rendered = if cfg.format == "json" {
     @app.render_json(report)
+  } else if cfg.format == "summary" {
+    @app.render_summary(report)
   } else {
     @app.render_markdown(report)
   }
-  match output {
+  match cfg.output {
     Some(path) =>
       try {
         @fs.write_text(path, rendered)
@@ -88,5 +266,11 @@ async fn main {
         }
       }
     None => println(rendered)
+  }
+  if cfg.fail_on_fatal && report.fatal_count > 0 {
+    @env.exit(3)
+  }
+  if cfg.fail_on_error && (report.error_count > 0 || report.fatal_count > 0) {
+    @env.exit(4)
   }
 }

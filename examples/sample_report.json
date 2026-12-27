@@ -16,6 +16,13 @@
     {"node": "chassis_driver", "category": "emergency_stop", "start_offset_ms": 77000, "end_offset_ms": 77000, "count": 1, "max_level": "FATAL", "burst": false, "recovered": true, "recovery_ms": 93000, "first_message": "emergency stop triggered by safety controller"}
   ],
   "silence_gaps": [{"start_offset_ms": 77000, "end_offset_ms": 170000, "duration_ms": 93000}],
+  "time_buckets": [{"start_offset_ms": 0, "end_offset_ms": 60000, "warn": 4, "error": 3, "fatal": 0}, {"start_offset_ms": 60000, "end_offset_ms": 120000, "warn": 1, "error": 2, "fatal": 1}, {"start_offset_ms": 120000, "end_offset_ms": 180000, "warn": 0, "error": 0, "fatal": 0}],
+  "fault_chains": [
+    {"pattern": "perception_to_localization", "title": "感知异常引发定位/TF漂移", "summary": "lidar_driver (lidar) → slam_toolbox (localization_tf)", "start_offset_ms": 12300, "end_offset_ms": 32500, "involved_nodes": ["lidar_driver", "slam_toolbox"]},
+    {"pattern": "power_to_actuator", "title": "电源异常关联底盘/电机故障", "summary": "battery_monitor (battery_power) → chassis_driver (actuator) → chassis_driver 触发急停", "start_offset_ms": 60000, "end_offset_ms": 77000, "involved_nodes": ["battery_monitor", "chassis_driver"]},
+    {"pattern": "subsystem_to_estop", "title": "子系统故障触发安全急停", "summary": "chassis_driver (actuator) → chassis_driver (emergency_stop)", "start_offset_ms": 75200, "end_offset_ms": 77000, "involved_nodes": ["chassis_driver"]},
+    {"pattern": "fault_before_silence", "title": "严重故障后系统失联/静默", "summary": "chassis_driver (FATAL emergency_stop) 后出现 93.0s 静默断档", "start_offset_ms": 77000, "end_offset_ms": 170000, "involved_nodes": ["chassis_driver"]}
+  ],
   "faults": [
     {"line_no": 8, "offset_ms": 12300, "timestamp_ms": 1797933612300, "level": "WARN", "node": "lidar_driver", "category": "lidar", "message": "lidar packet timeout, waiting for data"},
     {"line_no": 9, "offset_ms": 14300, "timestamp_ms": 1797933614300, "level": "WARN", "node": "lidar_driver", "category": "lidar", "message": "lidar packet timeout, waiting for data"},

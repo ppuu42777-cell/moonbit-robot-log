@@ -11,7 +11,7 @@
 | 日志时长 | 171.0s |
 | 故障条目（WARN 及以上） | 11 |
 | 合并后故障事件 | 6 |
-| 静默间隔（>60s 无输出） | 1 |
+| 静默间隔（>60.0s 无输出） | 1 |
 
 ## 级别统计
 
@@ -45,7 +45,7 @@
 | battery_monitor | 2 | 1 | 0 | 0 |
 | planner_server | 2 | 0 | 0 | 0 |
 
-## 故障事件（同节点同类 30s 内合并）
+## 故障事件（同节点同类 30.0s 内合并）
 
 | 起始 | 持续 | 节点 | 分类 | 次数 | 最高级别 | 爆发 | 恢复 |
 |---|---|---|---|---|---|---|---|
@@ -71,6 +71,23 @@
 | +01:15.200 | ERROR | chassis_driver | 执行器/底盘 (actuator) | left track motor overcurrent, current 38.5 A |
 | +01:16.200 | ERROR | chassis_driver | 执行器/底盘 (actuator) | left track motor overcurrent, current 41.2 A |
 | +01:17.000 | FATAL | chassis_driver | 急停 (emergency_stop) | emergency stop triggered by safety controller |
+
+## 关联故障链诊断
+
+| 时段 | 模式 | 关联链路 | 涉及节点 |
+|---|---|---|---|
+| +00:12.300 ~ +00:32.500 | 感知异常引发定位/TF漂移 | lidar_driver (lidar) → slam_toolbox (localization_tf) | lidar_driver, slam_toolbox |
+| +01:00.000 ~ +01:17.000 | 电源异常关联底盘/电机故障 | battery_monitor (battery_power) → chassis_driver (actuator) → chassis_driver 触发急停 | battery_monitor, chassis_driver |
+| +01:15.200 ~ +01:17.000 | 子系统故障触发安全急停 | chassis_driver (actuator) → chassis_driver (emergency_stop) | chassis_driver |
+| +01:17.000 ~ +02:50.000 | 严重故障后系统失联/静默 | chassis_driver (FATAL emergency_stop) 后出现 93.0s 静默断档 | chassis_driver |
+
+## 故障率时间趋势
+
+| 时间窗口 | WARN | ERROR | FATAL | 趋势 |
+|---|---|---|---|---|
+| +00:00.000 ~ +01:00.000 | 4 | 3 | 0 | ███████ |
+| +01:00.000 ~ +02:00.000 | 1 | 2 | 1 | ████ |
+| +02:00.000 ~ +03:00.000 | 0 | 0 | 0 | - |
 
 ## 静默间隔（疑似卡死/崩溃/断电）
 
