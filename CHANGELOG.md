@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.2 (2026-12-29)
+
+### Fixed & Verified
+- **UTF-16 surrogate-pair safety across all three parsers**: Switched `strip_ansi` (`parse.mbt`), `json_read_string` (`jsonl.mbt`), and `unquote_yaml_scalar` (`yaml_rosout.mbt`) to contiguous non-escape slice copying so literal emojis alongside ANSI codes or quotes are never split, while eliminating per-character allocations.
+- **Strict JSONL & extended YAML scalar compliance**: Rejected malformed trailing tokens after closing `}` in JSONL lines and nested `stamp` objects; supported `|+`, `>-`, `>+` block scalar headers and implicit inline `stamp:` boundaries in `/rosout` YAML streams.
+- **Browser studio layout & test depth**: Added `min-width: 0` grid constraint in `web/styles.css` so 60-bucket clock-jump timelines scroll cleanly inside `#trendBars`; added fuzz-style tests and algebraic report invariant checks across all 4 targets (75/75 native, 74/74 wasm/wasm-gc/js; core library coverage 92%–100%); refreshed `docs/ROADMAP.md`.
+
 ## 0.4.1 (2026-12-29)
 
 ### Fixed & Hardened

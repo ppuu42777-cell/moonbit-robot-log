@@ -52,12 +52,19 @@ fn json_read_string(s : String, pos : Int32) -> (String, Int32)? {
   }
   let sb = StringBuilder()
   let mut i = pos + 1
+  let mut seg_start = i
   while i < s.length() {
     let cu = s[i]
     if cu == '"'.to_int().to_uint16() {
+      if i > seg_start {
+        sb.write_string(s[seg_start:i].to_owned())
+      }
       return Some((sb.to_string(), i + 1))
     }
     if cu == '\\'.to_int().to_uint16() {
+      if i > seg_start {
+        sb.write_string(s[seg_start:i].to_owned())
+      }
       i = i + 1
       if i >= s.length() {
         return None
@@ -106,9 +113,8 @@ fn json_read_string(s : String, pos : Int32) -> (String, Int32)? {
         return None
       }
       i = i + 1
+      seg_start = i
     } else {
-      // Preserve full UTF-16 code unit sequence (including CJK & surrogate pairs).
-      sb.write_string(s[i:i + 1].to_owned())
       i = i + 1
     }
   }
@@ -230,6 +236,9 @@ fn parse_nested_stamp_object(raw : String) -> (Int64, Int32)? {
     if i < trimmed.length() && trimmed[i] == ','.to_int().to_uint16() {
       i = i + 1
     } else if i < trimmed.length() && trimmed[i] == '}'.to_int().to_uint16() {
+      if json_skip_ws(trimmed, i + 1) != trimmed.length() {
+        return None
+      }
       break
     } else {
       return None
@@ -311,6 +320,9 @@ fn parse_rosout_json_line(
     if i < trimmed.length() && trimmed[i] == ','.to_int().to_uint16() {
       i = i + 1
     } else if i < trimmed.length() && trimmed[i] == '}'.to_int().to_uint16() {
+      if json_skip_ws(trimmed, i + 1) != trimmed.length() {
+        return None
+      }
       break
     } else {
       return None

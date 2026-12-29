@@ -35,10 +35,14 @@ pub fn strip_ansi(text : String) -> String {
   }
   let sb = StringBuilder()
   let mut i = 0
+  let mut seg_start = 0
   let n = text.length()
   while i < n {
     let cu = text[i]
     if cu == 0x1b && i + 1 < n && text[i + 1] == '['.to_int().to_uint16() {
+      if i > seg_start {
+        sb.write_string(text[seg_start:i].to_owned())
+      }
       i = i + 2
       while i < n {
         let b = text[i].to_int()
@@ -47,10 +51,13 @@ pub fn strip_ansi(text : String) -> String {
           break
         }
       }
+      seg_start = i
     } else {
-      sb.write_string(text[i:i + 1].to_owned())
       i = i + 1
     }
+  }
+  if n > seg_start {
+    sb.write_string(text[seg_start:n].to_owned())
   }
   sb.to_string()
 }

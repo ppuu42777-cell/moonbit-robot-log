@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml/badge.svg)](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml)
 [![Pages](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/pages.yml/badge.svg)](https://ppuu42777-cell.github.io/moonbit-robot-log/)
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.1-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.2-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 - **在线 Wasm 工作台（免安装直接体验）**：[https://ppuu42777-cell.github.io/moonbit-robot-log/](https://ppuu42777-cell.github.io/moonbit-robot-log/)
@@ -133,7 +133,7 @@ let csv = @ros2-log-timeline.render_csv(report)
 ├── render.mbt                    # Markdown / JSON / RFC-4180 CSV / 终端摘要渲染
 ├── svg.mbt                       # 纯 MoonBit 矢量 SVG 多节点泳道与因果箭头时间线渲染器
 ├── sample.mbt                    # 内置 4 套机器人场景合成样例与回归对比样例
-├── *_test.mbt / *_wbtest.mbt     # 73 项黑盒/白盒/边界/压力测试 + moon bench 吞吐基准
+├── *_test.mbt / *_wbtest.mbt     # 75 项黑盒/白盒/边界/模糊/不变量测试 + moon bench 吞吐基准
 ├── cmd/main/                     # 原生 CLI（多文件 / stdin / --svg / --csv / --compare / CI 门禁）
 ├── cmd/wasm/                     # wasm-gc 导出桥接层（零宿主导入、SVG/多文件/筛选/回归对比）
 ├── web/                          # 在线/离线 Wasm 工作台（实时 SVG 泳道图 + 4 预设 + Diff 面板）

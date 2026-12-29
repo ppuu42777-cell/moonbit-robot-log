@@ -24,8 +24,12 @@ fn unquote_yaml_scalar(raw : String) -> String {
     let inner = t[1:t.length() - 1].to_owned()
     let sb = StringBuilder()
     let mut i = 0
+    let mut seg_start = 0
     while i < inner.length() {
       if inner[i] == '\\'.to_int().to_uint16() && i + 1 < inner.length() {
+        if i > seg_start {
+          sb.write_string(inner[seg_start:i].to_owned())
+        }
         let esc = inner[i + 1].to_int()
         if esc == 'n'.to_int() {
           sb.write_char('\n')
@@ -39,13 +43,18 @@ fn unquote_yaml_scalar(raw : String) -> String {
           sb.write_char('\\')
         } else {
           sb.write_char('\\')
-          sb.write_string(inner[i + 1:i + 2].to_owned())
+          seg_start = i + 1
+          i = i + 1
+          continue
         }
         i = i + 2
+        seg_start = i
       } else {
-        sb.write_string(inner[i:i + 1].to_owned())
         i = i + 1
       }
+    }
+    if inner.length() > seg_start {
+      sb.write_string(inner[seg_start:inner.length()].to_owned())
     }
     sb.to_string()
   } else {
@@ -245,7 +254,7 @@ pub fn parse_rosout_yaml_stream_with_rules(
       continue
     }
     // Start a new implicit document if `stamp:` appears after an already-complete doc
-    if trimmed == "stamp:" && has_doc_fields && msg_val is Some(_) {
+    if trimmed.has_prefix("stamp:") && has_doc_fields && msg_val is Some(_) {
       flush_doc()
     }
     if !has_doc_fields {
@@ -268,7 +277,12 @@ pub fn parse_rosout_yaml_stream_with_rules(
           "name" | "node" | "logger" =>
             node_val = Some(unquote_yaml_scalar(val))
           "msg" | "message" =>
-            if val == "|" || val == "|-" || val == ">" {
+            if val == "|" ||
+              val == "|-" ||
+              val == "|+" ||
+              val == ">" ||
+              val == ">-" ||
+              val == ">+" {
               in_msg_block = true
               msg_block_lines.clear()
             } else {

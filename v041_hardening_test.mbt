@@ -165,4 +165,163 @@ test "format_offset_ns and high-precision markdown preserve full nanosecond time
   let precise_md = @ros2-log-timeline.render_markdown_precise(rep)
   @test.assert_eq(normal_md.contains("+00:01.250456789"), false)
   @test.assert_eq(precise_md.contains("+00:01.250456789"), true)
+  @test.assert_eq(
+    @ros2-log-timeline.format_offset_ns(0L, -5),
+    "+00:00.000000000",
+  )
+  @test.assert_eq(
+    @ros2-log-timeline.format_offset_ns(0L, 1234567),
+    "+00:00.000999999",
+  )
+}
+
+///|
+test "fuzz-style adversarial inputs never crash and reject malformed JSON/YAML cleanly" {
+  // Trailing garbage after valid JSON object must be rejected
+  let bad_json =
+    #|{"sec": 1797933600, "level": 40, "name": "n", "msg": "x"} trailing }
+    #|{"stamp": {"sec": 1797933600} bad, "level": 40, "name": "n", "msg": "x"}
+    #|{"sec": 1797933600, "level": 40, "name": "n", "msg": "lone \uD83D end"}
+    #|{"sec": 1797933600, "level": 40, "name": "n", "msg": "short \u12"}
+    #|{"sec": 1797933600, "level": 40, "name": "n", "msg": "unterminated
+  let parsed_bad = @ros2-log-timeline.parse_log(bad_json)
+  // Only line 3 (valid JSON with lone surrogate ignored) should parse; lines 1,2,4,5 rejected
+  @test.assert_eq(parsed_bad.entries.length(), 1)
+
+  // ANSI color + Emoji on same line + bare timestamp without colon + short control chars in SVG
+  let tricky = "\u{1b}[31m1797933600.000 [ERROR] [bot] 🤖 ctrl\u{00}\u{07}\u{08} fault\u{1b}[0m\n" +
+    "[FATAL] [1797933610.000] [bot]: emergency stop at tail\n"
+  let rep = @ros2-log-timeline.analyze_with(
+    @ros2-log-timeline.parse_log(tricky),
+    { merge_window_ms: 0L, silence_threshold_ms: 60000L, burst_min_count: 0, },
+  )
+  @test.assert_eq(rep.total_entries, 2)
+  @test.assert_eq(rep.faults.length(), 2)
+  @test.assert_eq(rep.incidents.length(), 2)
+  @test.assert_eq(rep.incidents[0].burst, true)
+  let svg = @ros2-log-timeline.render_svg_timeline(rep)
+  @test.assert_eq(svg.contains("\u{00}"), false)
+  @test.assert_eq(svg.contains("\u{07}"), false)
+  @test.assert_eq(svg.contains("🤖"), true)
+  @test.assert_eq(svg.contains("text-anchor=\"end\""), true)
+
+  // YAML CRLF + >-/|+ scalars + literal Emoji in double quotes + implicit inline stamp split
+  let yaml_crlf = "stamp: 1797933600.0\r\nlevel: 40\r\nname: n1\r\nmsg: >-\r\n\tline one\r\n\r\n\r\nstamp: 1797933605.0\r\nlevel: 30\r\nname: n2\r\nmsg: \"🤖 esc\\r\\q\"\r\n"
+  let yparsed = @ros2-log-timeline.parse_log(yaml_crlf)
+  @test.assert_eq(yparsed.entries.length(), 2)
+  @test.assert_eq(yparsed.entries[0].message, "line one")
+  @test.assert_eq(yparsed.entries[1].message, "🤖 esc\r\\q")
+
+  // Literal Emoji inside JSONL string (must not split UTF-16 surrogate pair)
+  let json_emoji = "{\"sec\": 1797933600, \"level\": 40, \"name\": \"n1\", \"msg\": \"🤖 lidar drop\"}\n"
+  let jparsed = @ros2-log-timeline.parse_log(json_emoji)
+  @test.assert_eq(jparsed.entries.length(), 1)
+  @test.assert_eq(jparsed.entries[0].message, "🤖 lidar drop")
+
+  // Time-window filtering isolates clock anomalies outside [from, to]
+  let clk =
+    #|[INFO] [1797933600.000] [a]: t0
+    #|[WARN] [1797933500.000] [a]: jump1
+    #|[WARN] [1797940000.000] [a]: jump2
+  let cparsed = @ros2-log-timeline.parse_log(clk)
+  @test.assert_eq(cparsed.clock_anomalies.length(), 2)
+  @test.assert_eq(
+    @ros2-log-timeline.render_json(@ros2-log-timeline.analyze(cparsed)).contains(
+      "forward_jump",
+    ),
+    true,
+  )
+  let filtered_clk = @ros2-log-timeline.filter_parsed(cparsed, {
+    ..@ros2-log-timeline.default_filter(),
+    from_offset_ms: Some(50000L),
+    to_offset_ms: Some(200000L),
+  })
+  @test.assert_eq(filtered_clk.clock_anomalies.length(), 0)
+}
+
+///|
+fn assert_report_invariants(
+  parsed : @ros2-log-timeline.ParseResult,
+  report : @ros2-log-timeline.Report,
+) -> Unit raise {
+  @test.assert_eq(
+    report.debug_count +
+    report.info_count +
+    report.warn_count +
+    report.error_count +
+    report.fatal_count,
+    report.total_entries,
+  )
+  @test.assert_eq(
+    report.warn_count + report.error_count + report.fatal_count,
+    report.faults.length(),
+  )
+  @test.assert_eq(report.health_score >= 0 && report.health_score <= 100, true)
+
+  let mut inc_sum = 0
+  for inc in report.incidents {
+    inc_sum = inc_sum + inc.count
+  }
+  @test.assert_eq(inc_sum, report.faults.length())
+
+  let mut node_total = 0
+  for ns in report.node_stats {
+    node_total = node_total + ns.total
+  }
+  @test.assert_eq(node_total, report.total_entries)
+
+  let mut cat_sum = 0
+  for pair in report.category_counts {
+    cat_sum = cat_sum + pair.1
+  }
+  @test.assert_eq(cat_sum, report.faults.length())
+
+  let mut bucket_sum = 0
+  for b in report.time_buckets {
+    bucket_sum = bucket_sum + b.warn + b.error + b.fatal
+  }
+  @test.assert_eq(bucket_sum, report.faults.length())
+
+  // Entries strictly non-decreasing in (timestamp_ms, sub_ms_ns)
+  for i in 1..<parsed.entries.length() {
+    let prev = parsed.entries[i - 1]
+    let curr = parsed.entries[i]
+    @test.assert_eq(
+      curr.timestamp_ms > prev.timestamp_ms ||
+      (
+        curr.timestamp_ms == prev.timestamp_ms &&
+        curr.sub_ms_ns >= prev.sub_ms_ns
+      ),
+      true,
+    )
+  }
+
+  // Self-comparison reflexivity
+  let self_diff = @ros2-log-timeline.compare_reports(report, report)
+  @test.assert_eq(self_diff.verdict, "STABLE")
+  @test.assert_eq(self_diff.health_delta, 0)
+
+  // SVG structural integrity
+  let svg = @ros2-log-timeline.render_svg_timeline(report)
+  @test.assert_eq(svg.has_prefix("<svg "), true)
+  @test.assert_eq(svg.has_suffix("</svg>\n"), true)
+}
+
+///|
+test "algebraic invariants hold across all presets, diff pairs, and empty logs" {
+  let (reg_v1, reg_v2) = @ros2-log-timeline.sample_regression_pair()
+  let corpora = [
+    "",
+    @ros2-log-timeline.sample_log(),
+    @ros2-log-timeline.sample_ansi_nav2_log(),
+    @ros2-log-timeline.sample_rosout_yaml_log(),
+    @ros2-log-timeline.sample_clock_jump_log(),
+    reg_v1,
+    reg_v2,
+  ]
+  for text in corpora {
+    let parsed = @ros2-log-timeline.parse_log(text)
+    let report = @ros2-log-timeline.analyze(parsed)
+    assert_report_invariants(parsed, report)
+  }
 }
