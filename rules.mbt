@@ -107,8 +107,9 @@ pub fn default_rules() -> Array[ClassificationRule] {
 /// Lines starting with `#` and blank lines are ignored; unknown categories or
 /// empty keyword lists are skipped safely.
 pub fn parse_rules_text(text : String) -> Array[ClassificationRule] {
+  let clean_text = strip_bom(text)
   let rules : Array[ClassificationRule] = []
-  for raw_line in text.split("\n") {
+  for raw_line in clean_text.split("\n") {
     let line = raw_line.trim().to_owned()
     if line.is_empty() || line.has_prefix("#") {
       continue

@@ -25,11 +25,28 @@ function pushString(resetFn, pushCharFn, str) {
 function fmtOffset(ms) {
   const sign = ms < 0 ? "-" : "+";
   const a = Math.abs(ms);
-  const s = Math.floor(a / 1000);
+  const totalS = Math.floor(a / 1000);
   const rem = a % 1000;
-  const mm = String(Math.floor(s / 60)).padStart(2, "0");
-  const ss = String(s % 60).padStart(2, "0");
-  return `${sign}${mm}:${ss}.${String(rem).padStart(3, "0")}`;
+  const h = Math.floor(totalS / 3600);
+  const mm = String(Math.floor((totalS % 3600) / 60)).padStart(2, "0");
+  const ss = String(totalS % 60).padStart(2, "0");
+  const mmm = String(rem).padStart(3, "0");
+  return h > 0 ? `${sign}${h}:${mm}:${ss}.${mmm}` : `${sign}${mm}:${ss}.${mmm}`;
+}
+
+function fmtBucketLabel(ms) {
+  const totalS = Math.floor(Math.abs(ms) / 1000);
+  if (totalS >= 86400 * 365) return `+${Math.floor(totalS / (86400 * 365))}y`;
+  if (totalS >= 86400) return `+${Math.floor(totalS / 86400)}d`;
+  if (totalS >= 3600) return `+${Math.floor(totalS / 3600)}h`;
+  const mm = String(Math.floor(totalS / 60)).padStart(2, "0");
+  const ss = String(totalS % 60).padStart(2, "0");
+  return `+${mm}:${ss}`;
+}
+
+function parseIntOpt(id, fallback, minVal) {
+  const n = parseInt($(id).value, 10);
+  return Number.isNaN(n) || n < minVal ? fallback : n;
 }
 
 function esc(s) {
@@ -80,7 +97,7 @@ function renderReport(data, svgText) {
   $("trendBars").innerHTML = buckets.map((b) => {
     const t = b.warn + b.error + b.fatal;
     const h = Math.max(4, Math.round((t / maxB) * 64));
-    return `<div class="bar-col"><span>${t}</span><div class="bar-fill" style="height:${h}px"></div><span>${fmtOffset(b.start_offset_ms).slice(0, 6)}</span></div>`;
+    return `<div class="bar-col"><span>${t}</span><div class="bar-fill" style="height:${h}px"></div><span>${fmtBucketLabel(b.start_offset_ms)}</span></div>`;
   }).join("");
 
   $("incidentsTable").innerHTML = `<thead><tr><th>起始</th><th>节点</th><th>分类</th><th>次数</th><th>级别</th><th>爆发</th><th>恢复</th></tr></thead><tbody>` +
@@ -116,9 +133,9 @@ function runAnalyze() {
   pushString(null, wasm.rlt_push_filter_cat_char, $("fltCat").value);
   wasm.rlt_set_filter_min_level(parseInt($("fltLevel").value, 10));
 
-  const m = parseInt($("optMerge").value, 10) || 30;
-  const s = parseInt($("optSilence").value, 10) || 60;
-  const b = parseInt($("optBurst").value, 10) || 3;
+  const m = parseIntOpt("optMerge", 30, 0);
+  const s = parseIntOpt("optSilence", 60, 0);
+  const b = parseIntOpt("optBurst", 3, 1);
   wasm.rlt_analyze(m, s, b);
   lastJson = readWasmBytes(wasm.rlt_get_json_len, wasm.rlt_get_json_byte);
   lastMd = readWasmBytes(wasm.rlt_get_md_len, wasm.rlt_get_md_byte);
@@ -144,9 +161,9 @@ function runCompare() {
   pushString(null, wasm.rlt_push_compare_base_char, $("cmpBaseInput").value);
   pushString(null, wasm.rlt_push_compare_cand_char, $("cmpCandInput").value);
   pushString(wasm.rlt_reset_rules, wasm.rlt_push_rules_char, $("rulesInput").value);
-  const m = parseInt($("optMerge").value, 10) || 30;
-  const s = parseInt($("optSilence").value, 10) || 60;
-  const b = parseInt($("optBurst").value, 10) || 3;
+  const m = parseIntOpt("optMerge", 30, 0);
+  const s = parseIntOpt("optSilence", 60, 0);
+  const b = parseIntOpt("optBurst", 3, 1);
   wasm.rlt_compare(m, s, b);
   lastCmpJson = readWasmBytes(wasm.rlt_get_json_len, wasm.rlt_get_json_byte);
   lastCmpMd = readWasmBytes(wasm.rlt_get_md_len, wasm.rlt_get_md_byte);
@@ -191,10 +208,12 @@ function loadCompareSample() {
 }
 
 function downloadFile(name, content, mime) {
+  const url = URL.createObjectURL(new Blob([content], { type: mime }));
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+  a.href = url;
   a.download = name;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 async function loadFiles(files) {

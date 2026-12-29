@@ -78,4 +78,31 @@ test "parse_args handles stdin dash, --csv, --compare, and --fail-on-regression"
   @test.assert_eq(ccfg.compare_pair, Some(("v1.log", "v2.log")))
   @test.assert_eq(ccfg.format, "summary")
   @test.assert_eq(ccfg.fail_on_regression, true)
+
+  let prec_res = parse_args(["ros2-log-timeline", "--demo", "--precise"])
+  guard prec_res is Ok(pcfg) else { fail("expected Ok for --precise") }
+  @test.assert_eq(pcfg.high_precision, true)
+
+  // Adversarial CLI validation checks
+  @test.assert_eq(
+    parse_args(["app", "--from", "60", "--to", "10"]) is Err(_),
+    true,
+  )
+  @test.assert_eq(
+    parse_args(["app", "--compare", "a.log", "b.log", "--csv"]) is Err(_),
+    true,
+  )
+  @test.assert_eq(
+    parse_args(["app", "--compare", "a.log", "b.log", "--svg"]) is Err(_),
+    true,
+  )
+  @test.assert_eq(
+    parse_args(["app", "--merge-window", "99999999999999999999"]) is Err(_),
+    true,
+  )
+  @test.assert_eq(
+    parse_args(["app", "--silence", "9223372036854776"]) is Err(_),
+    true,
+  )
+  @test.assert_eq(parse_args(["app", "--burst", "99999999999"]) is Err(_), true)
 }

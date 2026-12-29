@@ -58,12 +58,28 @@ pub fn filter_parsed(parsed : ParseResult, filter : Filter) -> ParseResult {
     }
     kept.push(entry)
   }
+  let kept_anomalies : Array[ClockAnomaly] = []
+  for anomaly in parsed.clock_anomalies {
+    if !matches_node(anomaly.node, filter.nodes) {
+      continue
+    }
+    let offset = anomaly.curr_ms - base_ms
+    match filter.from_offset_ms {
+      Some(from_ms) => if offset < from_ms { continue }
+      None => ()
+    }
+    match filter.to_offset_ms {
+      Some(to_ms) => if offset > to_ms { continue }
+      None => ()
+    }
+    kept_anomalies.push(anomaly)
+  }
   {
     entries: kept,
     total_lines: parsed.total_lines,
     unparsed_lines: parsed.unparsed_lines,
     continuation_lines: parsed.continuation_lines,
-    clock_anomalies: parsed.clock_anomalies,
+    clock_anomalies: kept_anomalies,
   }
 }
 

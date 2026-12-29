@@ -22,11 +22,32 @@ fn unquote_yaml_scalar(raw : String) -> String {
     t[1:t.length() - 1].to_owned().replace_all(old="''", new="'")
   } else if t.length() >= 2 && t.has_prefix("\"") && t.has_suffix("\"") {
     let inner = t[1:t.length() - 1].to_owned()
-    inner
-    .replace_all(old="\\n", new="\n")
-    .replace_all(old="\\t", new="\t")
-    .replace_all(old="\\\"", new="\"")
-    .replace_all(old="\\\\", new="\\")
+    let sb = StringBuilder()
+    let mut i = 0
+    while i < inner.length() {
+      if inner[i] == '\\'.to_int().to_uint16() && i + 1 < inner.length() {
+        let esc = inner[i + 1].to_int()
+        if esc == 'n'.to_int() {
+          sb.write_char('\n')
+        } else if esc == 'r'.to_int() {
+          sb.write_char('\r')
+        } else if esc == 't'.to_int() {
+          sb.write_char('\t')
+        } else if esc == '"'.to_int() {
+          sb.write_char('"')
+        } else if esc == '\\'.to_int() {
+          sb.write_char('\\')
+        } else {
+          sb.write_char('\\')
+          sb.write_string(inner[i + 1:i + 2].to_owned())
+        }
+        i = i + 2
+      } else {
+        sb.write_string(inner[i:i + 1].to_owned())
+        i = i + 1
+      }
+    }
+    sb.to_string()
   } else {
     t
   }
@@ -35,10 +56,11 @@ fn unquote_yaml_scalar(raw : String) -> String {
 ///|
 /// Heuristic detector for `ros2 topic echo /rosout` YAML stream inputs.
 fn looks_like_rosout_yaml(text : String) -> Bool {
+  let clean_text = strip_bom(text)
   let mut saw_stamp = false
   let mut saw_level_or_msg = false
   let mut checked = 0
-  for raw_line in text.split("\n") {
+  for raw_line in clean_text.split("\n") {
     let line = strip_ansi(raw_line.to_owned()).trim().to_owned()
     if line.is_empty() || line.has_prefix("#") || line == "---" {
       continue
@@ -77,6 +99,16 @@ pub fn parse_rosout_yaml_stream_with_rules(
   text : String,
   custom_rules : Array[ClassificationRule],
 ) -> ParseResult {
+  let clean_text = strip_bom(text)
+  if clean_text.is_empty() {
+    return {
+      entries: [],
+      total_lines: 0,
+      unparsed_lines: [],
+      continuation_lines: 0,
+      clock_anomalies: [],
+    }
+  }
   let entries : Array[LogEntry] = []
   let unparsed : Array[String] = []
   let clock_anomalies : Array[ClockAnomaly] = []
@@ -93,17 +125,28 @@ pub fn parse_rosout_yaml_stream_with_rules(
   let mut node_val : String? = None
   let mut msg_val : String? = None
   let mut in_msg_block = false
-  let msg_block_sb = StringBuilder()
+  let msg_block_lines : Array[String] = []
 
-  let flush_doc = fn() -> Unit {
+  let finish_msg_block = fn() -> Unit {
     if in_msg_block {
-      let built = msg_block_sb.to_string()
-      if !built.is_empty() {
-        msg_val = Some(built)
+      while !msg_block_lines.is_empty() &&
+            msg_block_lines[msg_block_lines.length() - 1].is_empty() {
+        ignore(msg_block_lines.pop())
+      }
+      if !msg_block_lines.is_empty() {
+        if msg_block_lines.length() > 1 {
+          continuation_lines = continuation_lines +
+            (msg_block_lines.length() - 1)
+        }
+        msg_val = Some(msg_block_lines.join("\n"))
       }
       in_msg_block = false
-      msg_block_sb.reset()
+      msg_block_lines.clear()
     }
+  }
+
+  let flush_doc = fn() -> Unit {
+    finish_msg_block()
     if !has_doc_fields {
       return
     }
@@ -113,7 +156,7 @@ pub fn parse_rosout_yaml_stream_with_rules(
         match sec_val {
           Some(sec) => {
             let ns = nanosec_val.unwrap_or(0L)
-            if ns >= 0L && ns < 1000000000L {
+            if sec <= 9223372036854774L && ns >= 0L && ns < 1000000000L {
               Some((sec * 1000L + ns / 1000000L, (ns % 1000000L).to_int()))
             } else {
               None
@@ -171,7 +214,7 @@ pub fn parse_rosout_yaml_stream_with_rules(
     msg_val = None
   }
 
-  for raw_line in text.split("\n") {
+  for raw_line in clean_text.split("\n") {
     total_lines = total_lines + 1
     let mut line = strip_ansi(raw_line.to_owned())
     if line.has_suffix("\r") {
@@ -183,25 +226,19 @@ pub fn parse_rosout_yaml_stream_with_rules(
       continue
     }
     if in_msg_block {
-      if line.has_prefix("  ") || line.has_prefix("\t") {
+      if trimmed.is_empty() {
+        msg_block_lines.push("")
+        continue
+      } else if line.has_prefix("  ") || line.has_prefix("\t") {
         let content = if line.has_prefix("  ") {
           line[2:].to_owned()
         } else {
           line[1:].to_owned()
         }
-        if !msg_block_sb.is_empty() {
-          msg_block_sb.write_char('\n')
-          continuation_lines = continuation_lines + 1
-        }
-        msg_block_sb.write_string(content)
+        msg_block_lines.push(content)
         continue
       } else {
-        let built = msg_block_sb.to_string()
-        if !built.is_empty() {
-          msg_val = Some(built)
-        }
-        in_msg_block = false
-        msg_block_sb.reset()
+        finish_msg_block()
       }
     }
     if trimmed.is_empty() || trimmed.has_prefix("#") {
@@ -233,7 +270,7 @@ pub fn parse_rosout_yaml_stream_with_rules(
           "msg" | "message" =>
             if val == "|" || val == "|-" || val == ">" {
               in_msg_block = true
-              msg_block_sb.reset()
+              msg_block_lines.clear()
             } else {
               msg_val = Some(unquote_yaml_scalar(val))
             }
@@ -244,7 +281,7 @@ pub fn parse_rosout_yaml_stream_with_rules(
     }
   }
   flush_doc()
-  if text.has_suffix("\n") && total_lines > 0 {
+  if clean_text.has_suffix("\n") && total_lines > 0 {
     total_lines = total_lines - 1
   }
   entries.sort_by(compare_entries)

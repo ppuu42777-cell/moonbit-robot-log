@@ -17,6 +17,16 @@ fn is_digit(c : Char) -> Bool {
 }
 
 ///|
+/// Strip an optional leading UTF-8 BOM (`\u{FEFF}`) common in Windows-saved files.
+fn strip_bom(text : String) -> String {
+  if text.has_prefix("\u{feff}") {
+    text[1:].to_owned()
+  } else {
+    text
+  }
+}
+
+///|
 /// Strip ANSI CSI escape sequences (e.g. `\u001b[33m`, `\u001b[0m`) emitted by
 /// `RCUTILS_COLORIZED_OUTPUT=1`, `ros2 launch`, or terminal log capture tools.
 pub fn strip_ansi(text : String) -> String {
@@ -282,7 +292,7 @@ pub fn parse_line_with_rules(
   line_no : Int32,
   custom_rules : Array[ClassificationRule],
 ) -> LogEntry? {
-  let clean = strip_ansi(line)
+  let clean = strip_ansi(strip_bom(line))
   let trimmed_start = clean.trim_start().to_owned()
   if trimmed_start.has_prefix("{") {
     return parse_rosout_json_line(trimmed_start, line_no, custom_rules)
@@ -298,6 +308,10 @@ pub fn parse_line_with_rules(
       guard take_bracket(after_lv) is Some((node, message_raw)) else {
         return None
       }
+      let trimmed_node = node.trim().to_owned()
+      if trimmed_node.is_empty() {
+        return None
+      }
       let message = if message_raw.has_prefix(":") {
         message_raw[1:].to_owned().trim_start().to_owned()
       } else {
@@ -308,7 +322,7 @@ pub fn parse_line_with_rules(
         timestamp_ms,
         sub_ms_ns,
         level,
-        node: node.trim().to_owned(),
+        node: trimmed_node,
         message,
         category: classify_with_rules(message, custom_rules),
       })
@@ -343,6 +357,10 @@ pub fn parse_line_with_rules(
     }
   }
   guard take_bracket(after_ts) is Some((node, message_raw)) else { return None }
+  let trimmed_node = node.trim().to_owned()
+  if trimmed_node.is_empty() {
+    return None
+  }
   let message = if message_raw.has_prefix(":") {
     message_raw[1:].to_owned().trim_start().to_owned()
   } else {
@@ -353,7 +371,7 @@ pub fn parse_line_with_rules(
     timestamp_ms,
     sub_ms_ns,
     level,
-    node: node.trim().to_owned(),
+    node: trimmed_node,
     message,
     category: classify_with_rules(message, custom_rules),
   })
@@ -385,8 +403,18 @@ pub fn parse_log_with_rules(
   text : String,
   custom_rules : Array[ClassificationRule],
 ) -> ParseResult {
-  if looks_like_rosout_yaml(text) {
-    return parse_rosout_yaml_stream_with_rules(text, custom_rules)
+  let clean_text = strip_bom(text)
+  if clean_text.is_empty() {
+    return {
+      entries: [],
+      total_lines: 0,
+      unparsed_lines: [],
+      continuation_lines: 0,
+      clock_anomalies: [],
+    }
+  }
+  if looks_like_rosout_yaml(clean_text) {
+    return parse_rosout_yaml_stream_with_rules(clean_text, custom_rules)
   }
   let entries : Array[LogEntry] = []
   let unparsed : Array[String] = []
@@ -394,7 +422,7 @@ pub fn parse_log_with_rules(
   let mut total_lines = 0
   let mut continuation_lines = 0
   let mut prev_ms : Int64? = None
-  for raw_line in text.split("\n") {
+  for raw_line in clean_text.split("\n") {
     total_lines = total_lines + 1
     let mut line = raw_line.to_owned()
     if line.has_suffix("\r") {
@@ -455,7 +483,7 @@ pub fn parse_log_with_rules(
     }
   }
   // A trailing newline produces one phantom empty line; do not count it.
-  if text.has_suffix("\n") && total_lines > 0 {
+  if clean_text.has_suffix("\n") && total_lines > 0 {
     total_lines = total_lines - 1
   }
   entries.sort_by(compare_entries)

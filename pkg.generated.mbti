@@ -40,6 +40,8 @@ pub fn format_duration_s(Int64) -> String
 
 pub fn format_offset_ms(Int64) -> String
 
+pub fn format_offset_ns(Int64, Int32) -> String
+
 pub fn parse_category(String) -> Category?
 
 pub fn parse_level(String) -> Level?
@@ -73,6 +75,8 @@ pub fn render_csv(Report) -> String
 pub fn render_json(Report) -> String
 
 pub fn render_markdown(Report) -> String
+
+pub fn render_markdown_precise(Report) -> String
 
 pub fn render_summary(Report) -> String
 

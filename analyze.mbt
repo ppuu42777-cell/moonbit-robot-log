@@ -236,11 +236,15 @@ fn compute_health_score(
   node_dropouts : Array[NodeDropout],
   clock_anomalies : Array[ClockAnomaly],
 ) -> Int32 {
-  let clamp_cap = fn(val : Int32, cap : Int32) -> Int32 {
-    if val > cap {
+  let clamp_mul = fn(count : Int32, weight : Int32, cap : Int32) -> Int32 {
+    if count <= 0 {
+      return 0
+    }
+    let prod = count.to_int64() * weight.to_int64()
+    if prod >= cap.to_int64() {
       cap
     } else {
-      val
+      prod.to_int()
     }
   }
   let mut err_inc = 0
@@ -260,14 +264,14 @@ fn compute_health_score(
       bursts = bursts + 1
     }
   }
-  let penalty = clamp_cap(fatal_count * 25, 50) +
-    clamp_cap(err_inc * 8, 32) +
-    clamp_cap(warn_inc * 3, 15) +
-    clamp_cap(unrecovered * 5, 20) +
-    clamp_cap(bursts * 4, 12) +
-    clamp_cap(silence_gaps.length() * 10, 20) +
-    clamp_cap(node_dropouts.length() * 6, 18) +
-    clamp_cap(clock_anomalies.length() * 5, 10)
+  let penalty = clamp_mul(fatal_count, 25, 50) +
+    clamp_mul(err_inc, 8, 32) +
+    clamp_mul(warn_inc, 3, 15) +
+    clamp_mul(unrecovered, 5, 20) +
+    clamp_mul(bursts, 4, 12) +
+    clamp_mul(silence_gaps.length(), 10, 20) +
+    clamp_mul(node_dropouts.length(), 6, 18) +
+    clamp_mul(clock_anomalies.length(), 5, 10)
   if penalty >= 100 {
     0
   } else {
@@ -303,6 +307,11 @@ pub fn analyze_with(parsed : ParseResult, options : Options) -> Report {
       }
     }
   }
+  let burst_min = if options.burst_min_count >= 1 {
+    options.burst_min_count
+  } else {
+    1
+  }
   let recovery_index = build_recovery_index(entries)
   let incidents = merge_incidents(faults, options).map(acc => {
     let recovery = find_recovery_indexed(recovery_index, acc.node, acc.end_ms)
@@ -314,7 +323,7 @@ pub fn analyze_with(parsed : ParseResult, options : Options) -> Report {
       count: acc.count,
       max_level: acc.max_level,
       first_message: acc.first_message,
-      burst: acc.count >= options.burst_min_count,
+      burst: acc.count >= burst_min,
       recovered: recovery is Some(_),
       recovery_ms: recovery,
     }

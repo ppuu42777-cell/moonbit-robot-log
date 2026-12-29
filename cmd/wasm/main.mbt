@@ -188,12 +188,12 @@ pub fn rlt_analyze(
   } else {
     @app.parse_rules_text(raw_rules)
   }
-  let merge_ms = if merge_window_sec > 0 {
+  let merge_ms = if merge_window_sec >= 0 {
     merge_window_sec.to_int64() * 1000L
   } else {
     30000L
   }
-  let silence_ms = if silence_sec > 0 {
+  let silence_ms = if silence_sec >= 0 {
     silence_sec.to_int64() * 1000L
   } else {
     60000L
@@ -375,12 +375,12 @@ pub fn rlt_compare(
     @app.parse_rules_text(raw_rules)
   }
   let opts : @app.Options = {
-    merge_window_ms: if merge_window_sec > 0 {
+    merge_window_ms: if merge_window_sec >= 0 {
       merge_window_sec.to_int64() * 1000L
     } else {
       30000L
     },
-    silence_threshold_ms: if silence_sec > 0 {
+    silence_threshold_ms: if silence_sec >= 0 {
       silence_sec.to_int64() * 1000L
     } else {
       60000L

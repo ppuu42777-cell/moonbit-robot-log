@@ -81,10 +81,27 @@ fn json_read_string(s : String, pos : Int32) -> (String, Int32)? {
         sb.write_char('\u{0c}')
       } else if esc == 'u'.to_int() {
         guard parse_hex4(s, i + 1) is Some(cp) else { return None }
-        if cp.to_char() is Some(ch) {
-          sb.write_char(ch)
+        if cp >= 0xd800 &&
+          cp <= 0xdbff &&
+          i + 6 < s.length() &&
+          s[i + 5] == '\\'.to_int().to_uint16() &&
+          s[i + 6] == 'u'.to_int().to_uint16() {
+          match parse_hex4(s, i + 7) {
+            Some(lo) if lo >= 0xdc00 && lo <= 0xdfff => {
+              let full = 0x10000 + (cp - 0xd800) * 1024 + (lo - 0xdc00)
+              if full.to_char() is Some(ch) {
+                sb.write_char(ch)
+              }
+              i = i + 10
+            }
+            _ => i = i + 4
+          }
+        } else {
+          if cp.to_char() is Some(ch) {
+            sb.write_char(ch)
+          }
+          i = i + 4
         }
-        i = i + 4
       } else {
         return None
       }
@@ -177,6 +194,60 @@ fn parse_rosout_level(raw : String) -> Level? {
 }
 
 ///|
+/// Parse a nested ROS 2 `builtin_interfaces/msg/Time` JSON object
+/// (`{"sec": 1797933600, "nanosec": 123456789}`) into `(epoch_ms, sub_ms_ns)`.
+fn parse_nested_stamp_object(raw : String) -> (Int64, Int32)? {
+  let trimmed = raw.trim().to_owned()
+  if !trimmed.has_prefix("{") || !trimmed.has_suffix("}") {
+    return None
+  }
+  let mut i = json_skip_ws(trimmed, 1)
+  let mut sec_val : Int64? = None
+  let mut nanosec_val : Int64? = None
+  while i < trimmed.length() {
+    i = json_skip_ws(trimmed, i)
+    if i < trimmed.length() && trimmed[i] == '}'.to_int().to_uint16() {
+      break
+    }
+    guard json_read_string(trimmed, i) is Some((key, after_key)) else {
+      return None
+    }
+    let colon = json_skip_ws(trimmed, after_key)
+    if colon >= trimmed.length() || trimmed[colon] != ':'.to_int().to_uint16() {
+      return None
+    }
+    let val_start = json_skip_ws(trimmed, colon + 1)
+    guard json_skip_value(trimmed, val_start) is Some(after_val) else {
+      return None
+    }
+    let vraw = trimmed[val_start:after_val].to_owned().trim().to_owned()
+    match key {
+      "sec" => sec_val = parse_uint(vraw)
+      "nanosec" | "nsec" => nanosec_val = parse_uint(vraw)
+      _ => ()
+    }
+    i = json_skip_ws(trimmed, after_val)
+    if i < trimmed.length() && trimmed[i] == ','.to_int().to_uint16() {
+      i = i + 1
+    } else if i < trimmed.length() && trimmed[i] == '}'.to_int().to_uint16() {
+      break
+    } else {
+      return None
+    }
+  }
+  match sec_val {
+    Some(sec) => {
+      let ns = nanosec_val.unwrap_or(0L)
+      if sec > 9223372036854774L || ns < 0L || ns >= 1000000000L {
+        return None
+      }
+      Some((sec * 1000L + ns / 1000000L, (ns % 1000000L).to_int()))
+    }
+    None => None
+  }
+}
+
+///|
 /// Parse one JSONL `/rosout` log line into a `LogEntry`.
 fn parse_rosout_json_line(
   line : String,
@@ -247,15 +318,22 @@ fn parse_rosout_json_line(
   }
   let (timestamp_ms, sub_ms_ns) = match stamp_raw {
     Some(raw) =>
-      match parse_timestamp_precise(raw) {
-        Some(pair) => pair
-        None => return None
+      if raw.has_prefix("{") {
+        match parse_nested_stamp_object(raw) {
+          Some(pair) => pair
+          None => return None
+        }
+      } else {
+        match parse_timestamp_precise(raw) {
+          Some(pair) => pair
+          None => return None
+        }
       }
     None =>
       match sec_val {
         Some(sec) => {
           let ns = nanosec_val.unwrap_or(0L)
-          if ns < 0L || ns >= 1000000000L {
+          if sec > 9223372036854774L || ns < 0L || ns >= 1000000000L {
             return None
           }
           (sec * 1000L + ns / 1000000L, (ns % 1000000L).to_int())

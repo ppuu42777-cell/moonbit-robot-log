@@ -8,6 +8,7 @@ priv struct CliConfig {
   output : String?
   rules_path : String?
   format : String // "markdown" | "json" | "csv" | "svg" | "summary"
+  high_precision : Bool
   demo : Bool
   show_help : Bool
   fail_on_fatal : Bool
@@ -37,6 +38,7 @@ fn usage() -> String {
     #|  --csv                  output RFC-4180 CSV of fault entries
     #|  --svg                  output standalone vector SVG swimlane timeline
     #|  --summary              output concise one-screen terminal summary
+    #|  --precise              show full nanosecond timestamps in Markdown timeline
     #|  -o, --output PATH      write report to PATH instead of stdout
     #|  --fail-on-fatal        exit with code 3 when any FATAL entry exists
     #|  --fail-on-error        exit with code 4 when any ERROR/FATAL exists
@@ -61,14 +63,27 @@ fn parse_pos_int64(text : String) -> Int64? {
   if text.is_empty() {
     return None
   }
+  let max_i64 = 9223372036854775807L
   let mut val = 0L
   for c in text {
     if c < '0' || c > '9' {
       return None
     }
-    val = val * 10L + (c.to_int() - '0'.to_int()).to_int64()
+    let digit = (c.to_int() - '0'.to_int()).to_int64()
+    if val > (max_i64 - digit) / 10L {
+      return None
+    }
+    val = val * 10L + digit
   }
   Some(val)
+}
+
+///|
+fn parse_seconds_ms(text : String) -> Int64? {
+  match parse_pos_int64(text) {
+    Some(sec) if sec <= 9223372036854775L => Some(sec * 1000L)
+    _ => None
+  }
 }
 
 ///|
@@ -80,6 +95,7 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
   let mut output : String? = None
   let mut rules_path : String? = None
   let mut format = "markdown"
+  let mut high_precision = false
   let mut demo = false
   let mut show_help = false
   let mut fail_on_fatal = false
@@ -114,6 +130,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
       format = "svg"
     } else if arg == "--summary" {
       format = "summary"
+    } else if arg == "--precise" {
+      high_precision = true
     } else if arg == "--demo" {
       demo = true
     } else if arg == "--fail-on-fatal" {
@@ -150,8 +168,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     } else if arg == "--merge-window" {
       match next_val(arg) {
         Ok(v) =>
-          match parse_pos_int64(v) {
-            Some(sec) => merge_window_ms = sec * 1000L
+          match parse_seconds_ms(v) {
+            Some(ms) => merge_window_ms = ms
             None => return Err("invalid --merge-window seconds: \{v}")
           }
         Err(e) => return Err(e)
@@ -159,8 +177,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     } else if arg == "--silence" {
       match next_val(arg) {
         Ok(v) =>
-          match parse_pos_int64(v) {
-            Some(sec) => silence_threshold_ms = sec * 1000L
+          match parse_seconds_ms(v) {
+            Some(ms) => silence_threshold_ms = ms
             None => return Err("invalid --silence seconds: \{v}")
           }
         Err(e) => return Err(e)
@@ -169,7 +187,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
       match next_val(arg) {
         Ok(v) =>
           match parse_pos_int64(v) {
-            Some(n) if n >= 1L => burst_min_count = n.to_int()
+            Some(n) if n >= 1L && n <= 2147483647L =>
+              burst_min_count = n.to_int()
             _ => return Err("invalid --burst count: \{v}")
           }
         Err(e) => return Err(e)
@@ -200,8 +219,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     } else if arg == "--from" {
       match next_val(arg) {
         Ok(v) =>
-          match parse_pos_int64(v) {
-            Some(sec) => from_offset_ms = Some(sec * 1000L)
+          match parse_seconds_ms(v) {
+            Some(ms) => from_offset_ms = Some(ms)
             None => return Err("invalid --from seconds: \{v}")
           }
         Err(e) => return Err(e)
@@ -209,8 +228,8 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     } else if arg == "--to" {
       match next_val(arg) {
         Ok(v) =>
-          match parse_pos_int64(v) {
-            Some(sec) => to_offset_ms = Some(sec * 1000L)
+          match parse_seconds_ms(v) {
+            Some(ms) => to_offset_ms = Some(ms)
             None => return Err("invalid --to seconds: \{v}")
           }
         Err(e) => return Err(e)
@@ -222,12 +241,23 @@ fn parse_args(argv : Array[String]) -> Result[CliConfig, String] {
     }
     i = i + 1
   }
+  match (from_offset_ms, to_offset_ms) {
+    (Some(f), Some(t)) if f > t =>
+      return Err("option --from cannot exceed --to")
+    _ => ()
+  }
+  if compare_pair is Some(_) && (format == "csv" || format == "svg") {
+    return Err(
+      "option --compare supports Markdown (default), --json, and --summary only",
+    )
+  }
   Ok({
     inputs,
     compare_pair,
     output,
     rules_path,
     format,
+    high_precision,
     demo,
     show_help,
     fail_on_fatal,
@@ -361,6 +391,8 @@ async fn main {
     @app.render_svg_timeline(report)
   } else if cfg.format == "summary" {
     @app.render_summary(report)
+  } else if cfg.high_precision {
+    @app.render_markdown_precise(report)
   } else {
     @app.render_markdown(report)
   }

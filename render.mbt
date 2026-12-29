@@ -43,6 +43,30 @@ pub fn format_offset_ms(ms : Int64) -> String {
 }
 
 ///|
+fn pad6(value : Int32) -> String {
+  let clamped = if value < 0 {
+    0
+  } else if value > 999999 {
+    999999
+  } else {
+    value
+  }
+  let s = clamped.to_string()
+  if s.length() >= 6 {
+    s
+  } else {
+    String::make(6 - s.length(), '0') + s
+  }
+}
+
+///|
+/// Format a high-precision offset with full nanosecond resolution
+/// (`+MM:SS.mmmnnnnnn`, e.g. `+00:01.250123456`).
+pub fn format_offset_ns(ms : Int64, sub_ms_ns : Int32) -> String {
+  "\{format_offset_ms(ms)}\{pad6(sub_ms_ns)}"
+}
+
+///|
 /// Format a plain duration in seconds with one decimal, e.g. `83.5s`.
 pub fn format_duration_s(ms : Int64) -> String {
   let sign = if ms < 0L { "-" } else { "" }
@@ -54,22 +78,32 @@ pub fn format_duration_s(ms : Int64) -> String {
 ///|
 /// Escape text for a Markdown table cell.
 fn md_cell(text : String) -> String {
-  text.replace_all(old="|", new="\\|").replace_all(old="\n", new="<br>")
+  text
+  .replace_all(old="\r\n", new="\n")
+  .replace_all(old="\r", new="")
+  .replace_all(old="|", new="\\|")
+  .replace_all(old="\n", new="<br>")
 }
 
 ///|
-/// Truncate long messages for table display (full text stays in JSON).
+/// Truncate long messages by Unicode scalar value count so multi-byte CJK
+/// characters and UTF-16 surrogate pairs (e.g. emojis) are never split.
 fn truncate(text : String, max_len : Int32) -> String {
-  if text.length() <= max_len {
-    text
-  } else {
-    text[:max_len].to_owned() + "…"
+  let sb = StringBuilder()
+  let mut count = 0
+  for c in text {
+    if count >= max_len {
+      sb.write_char('…')
+      return sb.to_string()
+    }
+    sb.write_char(c)
+    count = count + 1
   }
+  text
 }
 
 ///|
-/// Render the Markdown fault-timeline report.
-pub fn render_markdown(report : Report) -> String {
+fn render_markdown_impl(report : Report, high_precision : Bool) -> String {
   let sb = StringBuilder()
   let base = report.start_ms.unwrap_or(0L)
   sb.write_string("# 机器人日志故障时间线报告\n\n")
@@ -151,8 +185,13 @@ pub fn render_markdown(report : Report) -> String {
     sb.write_string("| 时间 | 级别 | 节点 | 分类 | 消息 |\n")
     sb.write_string("|---|---|---|---|---|\n")
     for fault in report.faults {
+      let ts_label = if high_precision {
+        format_offset_ns(fault.timestamp_ms - base, fault.sub_ms_ns)
+      } else {
+        format_offset_ms(fault.timestamp_ms - base)
+      }
       sb.write_string(
-        "| \{format_offset_ms(fault.timestamp_ms - base)} | \{fault.level.name()} | \{md_cell(fault.node)} | \{fault.category.label()} | \{md_cell(truncate(fault.message, 120))} |\n",
+        "| \{ts_label} | \{fault.level.name()} | \{md_cell(fault.node)} | \{fault.category.label()} | \{md_cell(truncate(fault.message, 120))} |\n",
       )
     }
   }
@@ -222,6 +261,19 @@ pub fn render_markdown(report : Report) -> String {
     "\n> 时间均为相对日志首条记录的偏移。分类由消息关键词推断，仅供排查参考。\n",
   )
   sb.to_string()
+}
+
+///|
+/// Render the Markdown fault-timeline report (millisecond offsets).
+pub fn render_markdown(report : Report) -> String {
+  render_markdown_impl(report, false)
+}
+
+///|
+/// Render the Markdown fault-timeline report with full nanosecond timestamps
+/// (`+MM:SS.mmmnnnnnn`) in the fault timeline table.
+pub fn render_markdown_precise(report : Report) -> String {
+  render_markdown_impl(report, true)
 }
 
 ///|

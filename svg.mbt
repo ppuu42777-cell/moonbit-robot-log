@@ -11,6 +11,10 @@
 fn xml_escape(text : String) -> String {
   let sb = StringBuilder()
   for c in text {
+    let cp = c.to_int()
+    if cp < 0x20 && cp != 0x09 && cp != 0x0a && cp != 0x0d {
+      continue
+    }
     match c {
       '&' => sb.write_string("&amp;")
       '<' => sb.write_string("&lt;")
@@ -25,13 +29,25 @@ fn xml_escape(text : String) -> String {
 
 ///|
 fn svg_trunc(text : String, max_len : Int32) -> String {
-  if text.length() <= max_len {
-    text
-  } else if max_len > 1 {
-    text[:max_len - 1].to_owned() + "…"
-  } else {
-    text[:max_len].to_owned()
+  if max_len <= 0 {
+    return ""
   }
+  let chars : Array[Char] = []
+  for c in text {
+    chars.push(c)
+  }
+  if chars.length() <= max_len {
+    return text
+  }
+  let keep = if max_len > 1 { max_len - 1 } else { max_len }
+  let sb = StringBuilder()
+  for i in 0..<keep {
+    sb.write_char(chars[i])
+  }
+  if max_len > 1 {
+    sb.write_char('…')
+  }
+  sb.to_string()
 }
 
 ///|
@@ -88,7 +104,8 @@ fn map_time_x(
   if rel > span_ms {
     rel = span_ms
   }
-  plot_x + (rel * plot_w.to_int64() / span_ms).to_int()
+  let ratio = rel.to_double() / span_ms.to_double()
+  plot_x + (ratio * plot_w.to_double()).to_int()
 }
 
 ///|
@@ -196,7 +213,7 @@ pub fn render_svg_timeline(report : Report) -> String {
   // Time axis ticks & vertical gridlines (5 ticks: 0..4)
   for t in 0..<=4 {
     let x = plot_x + plot_w * t / 4
-    let tick_ms = span_ms * t.to_int64() / 4L
+    let tick_ms = (span_ms.to_double() * t.to_double() / 4.0).to_int64()
     sb.write_string(
       "  <line x1=\"\{x}\" y1=\"\{lanes_y}\" x2=\"\{x}\" y2=\"\{lanes_y + lanes_h}\" stroke=\"#263449\" stroke-dasharray=\"3 3\" stroke-width=\"1\"/>\n",
     )
@@ -255,9 +272,11 @@ pub fn render_svg_timeline(report : Report) -> String {
   // Incident bars + recovery connectors
   for inc in report.incidents {
     if node_row.get(inc.node) is Some(row_idx) {
-      let x1 = map_time_x(inc.start_ms, base_ms, span_ms, plot_x, plot_w)
+      let raw_x1 = map_time_x(inc.start_ms, base_ms, span_ms, plot_x, plot_w)
       let x2 = map_time_x(inc.end_ms, base_ms, span_ms, plot_x, plot_w)
-      let bar_w = if x2 - x1 < 14 { 14 } else { x2 - x1 }
+      let bar_w = if x2 - raw_x1 < 14 { 14 } else { x2 - raw_x1 }
+      let max_x1 = plot_x + plot_w - bar_w
+      let x1 = if raw_x1 > max_x1 { max_x1 } else { raw_x1 }
       let by = lanes_y + row_idx * row_h + 11
       let col = level_color(inc.max_level)
       let tip = "\{inc.node} [\{inc.max_level.name()}] \{inc.category.id()} x\{inc.count}: \{svg_trunc(inc.first_message, 80)}"
@@ -318,10 +337,11 @@ pub fn render_svg_timeline(report : Report) -> String {
         let dst = ch.involved_nodes[h + 1]
         match (node_row.get(src), node_row.get(dst)) {
           (Some(r1), Some(r2)) => {
+            let span_ch = (ch.end_ms - ch.start_ms).to_double()
             let t1 = ch.start_ms +
-              (ch.end_ms - ch.start_ms) * h.to_int64() / hops.to_int64()
+              (span_ch * h.to_double() / hops.to_double()).to_int64()
             let t2 = ch.start_ms +
-              (ch.end_ms - ch.start_ms) * (h + 1).to_int64() / hops.to_int64()
+              (span_ch * (h + 1).to_double() / hops.to_double()).to_int64()
             let x1 = map_time_x(t1, base_ms, span_ms, plot_x, plot_w) + 7
             let x2 = map_time_x(t2, base_ms, span_ms, plot_x, plot_w) + 7
             let y1 = lanes_y + r1 * row_h + row_h / 2
