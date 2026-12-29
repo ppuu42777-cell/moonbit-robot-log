@@ -1,113 +1,113 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 392" width="100%" role="img" aria-label="ROS 2 Fault Timeline">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 460" width="100%" role="img" aria-label="ROS 2 Fault Timeline">
   <defs>
     <marker id="rlt-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
       <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
     </marker>
   </defs>
-  <rect width="960" height="392" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
+  <rect width="960" height="460" rx="12" fill="#0f172a" stroke="#334155" stroke-width="1"/>
   <text x="20" y="28" fill="#f8fafc" font-family="system-ui, -apple-system, sans-serif" font-size="16" font-weight="700">ROS 2 Multi-Node Fault Timeline</text>
   <text x="20" y="48" fill="#94a3b8" font-family="system-ui, sans-serif" font-size="12">21 entries · 171.0s · 6 incidents · 4 causal chains · 1 silence gaps</text>
   <rect x="812" y="16" width="128" height="28" rx="14" fill="#be123c"/>
   <text x="876" y="34" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="12" font-weight="700">Health 3/100</text>
   <line x1="16" y1="62" x2="944" y2="62" stroke="#1e293b" stroke-width="1"/>
-  <rect x="16" y="88" width="928" height="44" fill="#131d31"/>
-  <line x1="196" y1="110" x2="928" y2="110" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="108" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">lidar_driver</text>
-  <text x="24" y="124" fill="#fca5a5" font-family="Consolas, monospace" font-size="10.5">W2 E2 F0</text>
-  <rect x="16" y="132" width="928" height="44" fill="#17233a"/>
-  <line x1="196" y1="154" x2="928" y2="154" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="152" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">chassis_driver</text>
-  <text x="24" y="168" fill="#fda4af" font-family="Consolas, monospace" font-size="10.5">W0 E2 F1</text>
-  <rect x="16" y="176" width="928" height="44" fill="#131d31"/>
-  <line x1="196" y1="198" x2="928" y2="198" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="196" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">slam_toolbox</text>
-  <text x="24" y="212" fill="#fcd34d" font-family="Consolas, monospace" font-size="10.5">W2 E0 F0</text>
-  <rect x="16" y="220" width="928" height="44" fill="#17233a"/>
-  <line x1="196" y1="242" x2="928" y2="242" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="240" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">camera_driver</text>
-  <text x="24" y="256" fill="#fca5a5" font-family="Consolas, monospace" font-size="10.5">W0 E1 F0</text>
-  <rect x="16" y="264" width="928" height="44" fill="#131d31"/>
-  <line x1="196" y1="286" x2="928" y2="286" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="284" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">battery_monitor</text>
-  <text x="24" y="300" fill="#fcd34d" font-family="Consolas, monospace" font-size="10.5">W1 E0 F0</text>
-  <rect x="16" y="308" width="928" height="44" fill="#17233a"/>
-  <line x1="196" y1="330" x2="928" y2="330" stroke="#24324a" stroke-width="1"/>
-  <text x="24" y="328" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">planner_server</text>
-  <text x="24" y="344" fill="#64748b" font-family="Consolas, monospace" font-size="10.5">healthy (2)</text>
-  <line x1="196" y1="88" x2="196" y2="352" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
-  <text x="196" y="80" text-anchor="start" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+00:00</text>
-  <line x1="379" y1="88" x2="379" y2="352" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
-  <text x="379" y="80" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+00:42</text>
-  <line x1="562" y1="88" x2="562" y2="352" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
-  <text x="562" y="80" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+01:25</text>
-  <line x1="745" y1="88" x2="745" y2="352" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
-  <text x="745" y="80" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+02:08</text>
-  <line x1="928" y1="88" x2="928" y2="352" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
-  <text x="928" y="80" text-anchor="end" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+02:51</text>
-  <rect x="525" y="88" width="398" height="264" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-dasharray="4 3" stroke-width="1">
+  <rect x="16" y="96" width="928" height="54" fill="#131d31"/>
+  <line x1="196" y1="123" x2="928" y2="123" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="119" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">lidar_driver</text>
+  <text x="24" y="135" fill="#fca5a5" font-family="Consolas, monospace" font-size="10.5">W2 E2 F0</text>
+  <rect x="16" y="150" width="928" height="54" fill="#17233a"/>
+  <line x1="196" y1="177" x2="928" y2="177" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="173" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">chassis_driver</text>
+  <text x="24" y="189" fill="#fda4af" font-family="Consolas, monospace" font-size="10.5">W0 E2 F1</text>
+  <rect x="16" y="204" width="928" height="54" fill="#131d31"/>
+  <line x1="196" y1="231" x2="928" y2="231" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="227" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">slam_toolbox</text>
+  <text x="24" y="243" fill="#fcd34d" font-family="Consolas, monospace" font-size="10.5">W2 E0 F0</text>
+  <rect x="16" y="258" width="928" height="54" fill="#17233a"/>
+  <line x1="196" y1="285" x2="928" y2="285" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="281" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">camera_driver</text>
+  <text x="24" y="297" fill="#fca5a5" font-family="Consolas, monospace" font-size="10.5">W0 E1 F0</text>
+  <rect x="16" y="312" width="928" height="54" fill="#131d31"/>
+  <line x1="196" y1="339" x2="928" y2="339" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="335" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">battery_monitor</text>
+  <text x="24" y="351" fill="#fcd34d" font-family="Consolas, monospace" font-size="10.5">W1 E0 F0</text>
+  <rect x="16" y="366" width="928" height="54" fill="#17233a"/>
+  <line x1="196" y1="393" x2="928" y2="393" stroke="#24324a" stroke-width="1"/>
+  <text x="24" y="389" fill="#e2e8f0" font-family="Consolas, monospace" font-size="12" font-weight="600">planner_server</text>
+  <text x="24" y="405" fill="#64748b" font-family="Consolas, monospace" font-size="10.5">healthy (2)</text>
+  <line x1="196" y1="96" x2="196" y2="420" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
+  <text x="196" y="78" text-anchor="start" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+00:00</text>
+  <line x1="379" y1="96" x2="379" y2="420" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
+  <text x="379" y="78" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+00:42</text>
+  <line x1="562" y1="96" x2="562" y2="420" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
+  <text x="562" y="78" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+01:25</text>
+  <line x1="745" y1="96" x2="745" y2="420" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
+  <text x="745" y="78" text-anchor="middle" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+02:08</text>
+  <line x1="928" y1="96" x2="928" y2="420" stroke="#263449" stroke-dasharray="3 3" stroke-width="1"/>
+  <text x="928" y="78" text-anchor="end" fill="#94a3b8" font-family="Consolas, monospace" font-size="11">+02:51</text>
+  <rect x="525" y="96" width="398" height="324" fill="rgba(245,158,11,0.14)" stroke="#f59e0b" stroke-dasharray="4 3" stroke-width="1">
     <title>Global Silence Gap: 93.0s</title>
   </rect>
-  <text x="724" y="102" text-anchor="middle" fill="#fcd34d" font-family="system-ui, sans-serif" font-size="10" font-weight="700">SILENCE 93.0s</text>
-  <rect x="303" y="101" width="625" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
+  <text x="724" y="92" text-anchor="middle" fill="#fcd34d" font-family="system-ui, sans-serif" font-size="10" font-weight="700">SILENCE 93.0s</text>
+  <rect x="303" y="114" width="625" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
     <title>Node Dropout: lidar_driver silent for 146.0s</title>
   </rect>
-  <text x="615" y="114" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 146.0s</text>
-  <rect x="335" y="189" width="593" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
+  <text x="615" y="126" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 146.0s</text>
+  <rect x="335" y="222" width="593" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
     <title>Node Dropout: slam_toolbox silent for 138.5s</title>
   </rect>
-  <text x="631" y="202" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 138.5s</text>
-  <rect x="401" y="233" width="527" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
+  <text x="631" y="234" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 138.5s</text>
+  <rect x="401" y="276" width="527" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
     <title>Node Dropout: camera_driver silent for 123.0s</title>
   </rect>
-  <text x="664" y="246" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 123.0s</text>
-  <rect x="452" y="277" width="476" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
+  <text x="664" y="288" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 123.0s</text>
+  <rect x="452" y="330" width="476" height="18" rx="4" fill="rgba(148,163,184,0.16)" stroke="#94a3b8" stroke-dasharray="3 3" stroke-width="1">
     <title>Node Dropout: battery_monitor silent for 111.0s</title>
   </rect>
-  <text x="690" y="290" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 111.0s</text>
-  <rect x="248" y="99" width="26" height="22" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <text x="690" y="342" text-anchor="middle" fill="#cbd5e1" font-family="Consolas, monospace" font-size="9.5">silent 111.0s</text>
+  <rect x="248" y="113" width="26" height="20" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>lidar_driver [ERROR] lidar x4: lidar packet timeout, waiting for data</title>
   </rect>
-  <text x="279" y="114" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">lidar ×4</text>
-  <line x1="274" y1="110" x2="303" y2="110" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
-  <circle cx="303" cy="110" r="3.5" fill="#22c55e"><title>Recovered after 6.7s</title></circle>
-  <rect x="326" y="187" width="14" height="22" rx="5" fill="#f59e0b" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <line x1="274" y1="123" x2="303" y2="123" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
+  <circle cx="303" cy="123" r="3.5" fill="#22c55e"><title>Recovered after 6.7s</title></circle>
+  <text x="248" y="108" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">lidar ×4</text>
+  <rect x="326" y="221" width="14" height="20" rx="5" fill="#f59e0b" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>slam_toolbox [WARN] localization_tf x2: transform extrapolation into the future, tf buffer too short</title>
   </rect>
-  <text x="345" y="202" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">localization_tf ×2</text>
-  <rect x="367" y="231" width="14" height="22" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <text x="326" y="216" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">localization_tf ×2</text>
+  <rect x="367" y="275" width="14" height="20" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>camera_driver [ERROR] camera x1: camera frame drop, image timestamp jumped backwards
   at camera_driver::grab_fr…</title>
   </rect>
-  <text x="386" y="246" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">camera</text>
-  <line x1="381" y1="242" x2="401" y2="242" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
-  <circle cx="401" cy="242" r="3.5" fill="#22c55e"><title>Recovered after 7.9s</title></circle>
-  <rect x="452" y="275" width="14" height="22" rx="5" fill="#f59e0b" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <line x1="381" y1="285" x2="401" y2="285" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
+  <circle cx="401" cy="285" r="3.5" fill="#22c55e"><title>Recovered after 7.9s</title></circle>
+  <text x="367" y="270" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">camera</text>
+  <rect x="452" y="329" width="14" height="20" rx="5" fill="#f59e0b" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>battery_monitor [WARN] battery_power x1: battery voltage low, 44.1 V, level 31%</title>
   </rect>
-  <text x="471" y="290" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">battery_power</text>
-  <rect x="517" y="143" width="14" height="22" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <text x="452" y="324" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">battery_power</text>
+  <rect x="517" y="167" width="14" height="20" rx="5" fill="#ef4444" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>chassis_driver [ERROR] actuator x2: left track motor overcurrent, current 38.5 A</title>
   </rect>
-  <text x="536" y="158" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">actuator ×2</text>
-  <line x1="531" y1="154" x2="923" y2="154" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
-  <circle cx="923" cy="154" r="3.5" fill="#22c55e"><title>Recovered after 93.8s</title></circle>
-  <rect x="525" y="143" width="14" height="22" rx="5" fill="#f43f5e" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
+  <line x1="531" y1="177" x2="923" y2="177" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
+  <circle cx="923" cy="177" r="3.5" fill="#22c55e"><title>Recovered after 93.8s</title></circle>
+  <text x="517" y="162" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">actuator ×2</text>
+  <rect x="525" y="167" width="14" height="20" rx="5" fill="#f43f5e" fill-opacity="0.88" stroke="#0f172a" stroke-width="1">
     <title>chassis_driver [FATAL] emergency_stop x1: emergency stop triggered by safety controller</title>
   </rect>
-  <text x="544" y="158" text-anchor="start" fill="#f8fafc" font-family="Consolas, monospace" font-size="10">emergency_stop</text>
-  <line x1="539" y1="154" x2="923" y2="154" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
-  <circle cx="923" cy="154" r="3.5" fill="#22c55e"><title>Recovered after 93.0s</title></circle>
-  <path d="M 255 110 C 298 110, 298 198, 342 198" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.85" marker-end="url(#rlt-arrow)">
+  <line x1="539" y1="177" x2="923" y2="177" stroke="#22c55e" stroke-dasharray="2 2" stroke-width="1.5"/>
+  <circle cx="923" cy="177" r="3.5" fill="#22c55e"><title>Recovered after 93.0s</title></circle>
+  <text x="525" y="199" text-anchor="start" fill="#f8fafc" stroke="#0f172a" stroke-width="3" paint-order="stroke" stroke-linejoin="round" font-family="Consolas, monospace" font-size="10">emergency_stop</text>
+  <path d="M 255 123 C 298 123, 298 231, 342 231" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.85" marker-end="url(#rlt-arrow)">
     <title>感知异常引发定位/TF漂移: lidar_driver (lidar) → slam_toolbox (localization_tf)</title>
   </path>
-  <path d="M 459 286 C 495 286, 495 154, 532 154" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.85" marker-end="url(#rlt-arrow)">
+  <path d="M 459 339 C 495 339, 495 177, 532 177" fill="none" stroke="#38bdf8" stroke-width="2" stroke-opacity="0.85" marker-end="url(#rlt-arrow)">
     <title>电源异常关联底盘/电机故障: battery_monitor (battery_power) → chassis_driver (actuator) → chassis_driver 触发急停</title>
   </path>
-  <rect x="20" y="366" width="12" height="12" rx="3" fill="#f59e0b"/><text x="37" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">WARN</text>
-  <rect x="90" y="366" width="12" height="12" rx="3" fill="#ef4444"/><text x="107" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">ERROR</text>
-  <rect x="164" y="366" width="12" height="12" rx="3" fill="#f43f5e"/><text x="181" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">FATAL</text>
-  <circle cx="242" cy="372" r="4" fill="#22c55e"/><text x="252" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Recovered</text>
-  <rect x="330" y="366" width="14" height="12" rx="2" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-dasharray="2 2"/><text x="350" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Silence Gap</text>
-  <rect x="436" y="366" width="14" height="12" rx="2" fill="rgba(148,163,184,0.2)" stroke="#94a3b8" stroke-dasharray="2 2"/><text x="456" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Node Dropout</text>
-  <line x1="554" y1="372" x2="578" y2="372" stroke="#38bdf8" stroke-width="2" marker-end="url(#rlt-arrow)"/><text x="586" y="376" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Causal Fault Chain</text>
+  <rect x="20" y="434" width="12" height="12" rx="3" fill="#f59e0b"/><text x="37" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">WARN</text>
+  <rect x="90" y="434" width="12" height="12" rx="3" fill="#ef4444"/><text x="107" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">ERROR</text>
+  <rect x="164" y="434" width="12" height="12" rx="3" fill="#f43f5e"/><text x="181" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">FATAL</text>
+  <circle cx="242" cy="440" r="4" fill="#22c55e"/><text x="252" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Recovered</text>
+  <rect x="330" y="434" width="14" height="12" rx="2" fill="rgba(245,158,11,0.2)" stroke="#f59e0b" stroke-dasharray="2 2"/><text x="350" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Silence Gap</text>
+  <rect x="436" y="434" width="14" height="12" rx="2" fill="rgba(148,163,184,0.2)" stroke="#94a3b8" stroke-dasharray="2 2"/><text x="456" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Node Dropout</text>
+  <line x1="554" y1="440" x2="578" y2="440" stroke="#38bdf8" stroke-width="2" marker-end="url(#rlt-arrow)"/><text x="586" y="444" fill="#cbd5e1" font-family="system-ui, sans-serif" font-size="11">Causal Fault Chain</text>
 </svg>

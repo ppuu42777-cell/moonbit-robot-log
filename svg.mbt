@@ -115,8 +115,8 @@ pub fn render_svg_timeline(report : Report) -> String {
   let plot_x = 196
   let plot_w = 732
   let header_h = 62
-  let axis_h = 26
-  let row_h = 44
+  let axis_h = 34
+  let row_h = 54
   let footer_h = 40
 
   if report.node_stats.is_empty() {
@@ -188,7 +188,7 @@ pub fn render_svg_timeline(report : Report) -> String {
       "  <line x1=\"\{plot_x}\" y1=\"\{mid_y}\" x2=\"\{plot_x + plot_w}\" y2=\"\{mid_y}\" stroke=\"#24324a\" stroke-width=\"1\"/>\n",
     )
     sb.write_string(
-      "  <text x=\"24\" y=\"\{y + 20}\" fill=\"#e2e8f0\" font-family=\"Consolas, monospace\" font-size=\"12\" font-weight=\"600\">\{xml_escape(svg_trunc(s.node, 20))}</text>\n",
+      "  <text x=\"24\" y=\"\{y + 23}\" fill=\"#e2e8f0\" font-family=\"Consolas, monospace\" font-size=\"12\" font-weight=\"600\">\{xml_escape(svg_trunc(s.node, 20))}</text>\n",
     )
     let fcount = s.warn + s.error + s.fatal
     let sub_txt = if fcount == 0 {
@@ -206,7 +206,7 @@ pub fn render_svg_timeline(report : Report) -> String {
       "#64748b"
     }
     sb.write_string(
-      "  <text x=\"24\" y=\"\{y + 36}\" fill=\"\{sub_color}\" font-family=\"Consolas, monospace\" font-size=\"10.5\">\{sub_txt}</text>\n",
+      "  <text x=\"24\" y=\"\{y + 39}\" fill=\"\{sub_color}\" font-family=\"Consolas, monospace\" font-size=\"10.5\">\{sub_txt}</text>\n",
     )
   }
 
@@ -225,7 +225,7 @@ pub fn render_svg_timeline(report : Report) -> String {
       "middle"
     }
     sb.write_string(
-      "  <text x=\"\{x}\" y=\"\{lanes_y - 8}\" text-anchor=\"\{anchor}\" fill=\"#94a3b8\" font-family=\"Consolas, monospace\" font-size=\"11\">\{format_axis_tick(tick_ms)}</text>\n",
+      "  <text x=\"\{x}\" y=\"\{lanes_y - 18}\" text-anchor=\"\{anchor}\" fill=\"#94a3b8\" font-family=\"Consolas, monospace\" font-size=\"11\">\{format_axis_tick(tick_ms)}</text>\n",
     )
   }
 
@@ -243,7 +243,7 @@ pub fn render_svg_timeline(report : Report) -> String {
     sb.write_string("  </rect>\n")
     let label_x = gx1 + gw / 2
     sb.write_string(
-      "  <text x=\"\{label_x}\" y=\"\{lanes_y + 14}\" text-anchor=\"middle\" fill=\"#fcd34d\" font-family=\"system-ui, sans-serif\" font-size=\"10\" font-weight=\"700\">SILENCE \{format_duration_s(gap.duration_ms)}</text>\n",
+      "  <text x=\"\{label_x}\" y=\"\{lanes_y - 4}\" text-anchor=\"middle\" fill=\"#fcd34d\" font-family=\"system-ui, sans-serif\" font-size=\"10\" font-weight=\"700\">SILENCE \{format_duration_s(gap.duration_ms)}</text>\n",
     )
   }
 
@@ -253,7 +253,7 @@ pub fn render_svg_timeline(report : Report) -> String {
       let dx1 = map_time_x(d.last_seen_ms, base_ms, span_ms, plot_x, plot_w)
       let dx2 = map_time_x(d.log_end_ms, base_ms, span_ms, plot_x, plot_w)
       let dw = if dx2 - dx1 < 8 { 8 } else { dx2 - dx1 }
-      let dy = lanes_y + row_idx * row_h + 13
+      let dy = lanes_y + row_idx * row_h + 18
       sb.write_string(
         "  <rect x=\"\{dx1}\" y=\"\{dy}\" width=\"\{dw}\" height=\"18\" rx=\"4\" fill=\"rgba(148,163,184,0.16)\" stroke=\"#94a3b8\" stroke-dasharray=\"3 3\" stroke-width=\"1\">\n",
       )
@@ -263,13 +263,15 @@ pub fn render_svg_timeline(report : Report) -> String {
       sb.write_string("  </rect>\n")
       if dw >= 62 {
         sb.write_string(
-          "  <text x=\"\{dx1 + dw / 2}\" y=\"\{dy + 13}\" text-anchor=\"middle\" fill=\"#cbd5e1\" font-family=\"Consolas, monospace\" font-size=\"9.5\">silent \{format_duration_s(d.silent_for_ms)}</text>\n",
+          "  <text x=\"\{dx1 + dw / 2}\" y=\"\{dy + 12}\" text-anchor=\"middle\" fill=\"#cbd5e1\" font-family=\"Consolas, monospace\" font-size=\"9.5\">silent \{format_duration_s(d.silent_for_ms)}</text>\n",
         )
       }
     }
   }
 
-  // Incident bars + recovery connectors
+  // Incident bars + recovery connectors + collision-free top/bottom label tracks
+  let top_end_x : Array[Int32] = Array::make(rows, plot_x - 10)
+  let bot_end_x : Array[Int32] = Array::make(rows, plot_x - 10)
   for inc in report.incidents {
     if node_row.get(inc.node) is Some(row_idx) {
       let raw_x1 = map_time_x(inc.start_ms, base_ms, span_ms, plot_x, plot_w)
@@ -277,32 +279,15 @@ pub fn render_svg_timeline(report : Report) -> String {
       let bar_w = if x2 - raw_x1 < 14 { 14 } else { x2 - raw_x1 }
       let max_x1 = plot_x + plot_w - bar_w
       let x1 = if raw_x1 > max_x1 { max_x1 } else { raw_x1 }
-      let by = lanes_y + row_idx * row_h + 11
+      let row_y = lanes_y + row_idx * row_h
+      let by = row_y + 17
       let col = level_color(inc.max_level)
       let tip = "\{inc.node} [\{inc.max_level.name()}] \{inc.category.id()} x\{inc.count}: \{svg_trunc(inc.first_message, 80)}"
       sb.write_string(
-        "  <rect x=\"\{x1}\" y=\"\{by}\" width=\"\{bar_w}\" height=\"22\" rx=\"5\" fill=\"\{col}\" fill-opacity=\"0.88\" stroke=\"#0f172a\" stroke-width=\"1\">\n",
+        "  <rect x=\"\{x1}\" y=\"\{by}\" width=\"\{bar_w}\" height=\"20\" rx=\"5\" fill=\"\{col}\" fill-opacity=\"0.88\" stroke=\"#0f172a\" stroke-width=\"1\">\n",
       )
       sb.write_string("    <title>\{xml_escape(tip)}</title>\n")
       sb.write_string("  </rect>\n")
-      let tag = if inc.count > 1 {
-        "\{inc.category.id()} ×\{inc.count}"
-      } else {
-        inc.category.id()
-      }
-      let tag_x = if x1 + bar_w + 6 + tag.length() * 6 <= plot_x + plot_w {
-        x1 + bar_w + 5
-      } else {
-        x1 - 4
-      }
-      let tag_anchor = if x1 + bar_w + 6 + tag.length() * 6 <= plot_x + plot_w {
-        "start"
-      } else {
-        "end"
-      }
-      sb.write_string(
-        "  <text x=\"\{tag_x}\" y=\"\{by + 15}\" text-anchor=\"\{tag_anchor}\" fill=\"#f8fafc\" font-family=\"Consolas, monospace\" font-size=\"10\">\{xml_escape(tag)}</text>\n",
-      )
       match inc.recovery_ms {
         Some(rms) => {
           let rx = map_time_x(
@@ -312,7 +297,7 @@ pub fn render_svg_timeline(report : Report) -> String {
             plot_x,
             plot_w,
           )
-          let ry = lanes_y + row_idx * row_h + row_h / 2
+          let ry = row_y + row_h / 2
           let start_rx = x1 + bar_w
           if rx > start_rx {
             sb.write_string(
@@ -325,6 +310,34 @@ pub fn render_svg_timeline(report : Report) -> String {
         }
         None => ()
       }
+      let tag = if inc.count > 1 {
+        "\{inc.category.id()} ×\{inc.count}"
+      } else {
+        inc.category.id()
+      }
+      let tag_w = tag.length() * 6 + 6
+      let (tag_x, tag_anchor, span_start, span_end) = if x1 + tag_w <=
+        plot_x + plot_w {
+        (x1, "start", x1, x1 + tag_w)
+      } else {
+        (x1 + bar_w, "end", x1 + bar_w - tag_w, x1 + bar_w)
+      }
+      let tag_y = if span_start >= top_end_x[row_idx] {
+        top_end_x[row_idx] = span_end + 6
+        row_y + 12
+      } else if span_start >= bot_end_x[row_idx] {
+        bot_end_x[row_idx] = span_end + 6
+        row_y + 49
+      } else if top_end_x[row_idx] <= bot_end_x[row_idx] {
+        top_end_x[row_idx] = span_end + 6
+        row_y + 12
+      } else {
+        bot_end_x[row_idx] = span_end + 6
+        row_y + 49
+      }
+      sb.write_string(
+        "  <text x=\"\{tag_x}\" y=\"\{tag_y}\" text-anchor=\"\{tag_anchor}\" fill=\"#f8fafc\" stroke=\"#0f172a\" stroke-width=\"3\" paint-order=\"stroke\" stroke-linejoin=\"round\" font-family=\"Consolas, monospace\" font-size=\"10\">\{xml_escape(tag)}</text>\n",
+      )
     }
   }
 
