@@ -1,4 +1,5 @@
 # Vendor-specific robot sensor rules for multi-node field test
+# Line order defines explicit priority: custom rules are checked top-to-bottom before built-in rules.
 lidar: mid360, livox
 camera: hikrobot, mv_usb
 actuator: vesc, track_esc

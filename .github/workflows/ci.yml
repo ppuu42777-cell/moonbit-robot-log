@@ -54,4 +54,5 @@ jobs:
           moon run cmd/main -- examples/nav2_bringup_ansi.log --summary
           moon run cmd/main -- examples/rosout_stream.jsonl --csv
           moon run cmd/main -- examples/rosout_echo.yaml --svg -o _build/rlt_smoke.svg
+          moon run cmd/main -- examples/rosout_stream.jsonl --precise -o _build/rlt_ns.md
           moon run cmd/main -- --compare examples/regression_v1.log examples/regression_v2.log --summary

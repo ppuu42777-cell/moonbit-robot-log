@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml/badge.svg)](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/ci.yml)
 [![Pages](https://github.com/ppuu42777-cell/moonbit-robot-log/actions/workflows/pages.yml/badge.svg)](https://ppuu42777-cell.github.io/moonbit-robot-log/)
-[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.0-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
+[![mooncakes.io](https://img.shields.io/badge/mooncakes.io-0.4.1-purple.svg)](https://mooncakes.io/docs/ppuu42777-cell/ros2-log-timeline)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
 
 - **在线 Wasm 工作台（免安装直接体验）**：[https://ppuu42777-cell.github.io/moonbit-robot-log/](https://ppuu42777-cell.github.io/moonbit-robot-log/)
@@ -18,12 +18,12 @@
 
 | 维度 | 核心能力 |
 | :--- | :--- |
-| **多格式与高精度解析** | 自动剥离 `RCUTILS_COLORIZED_OUTPUT=1` / `ros2 launch` ANSI 彩色转义码；支持 `rcl` 默认格式、`ros2 launch` 进程前缀、`launch.log` 无括号 epoch、带时区偏移与 Python 逗号小数秒的 ISO-8601（`Z`/`±HH:MM`/`±HHMM`）、ROS 2 `/rosout` JSONL 及 **`ros2 topic echo /rosout` 多文档 YAML 流**（自动识别 `---`、`sec`/`nanosec` 与数值级别 `10..50`）；保留完整纳秒精度（`sub_ms_ns`）与 `Int64` 溢出防护；自动挂载堆栈续行并对 `Unknown` 条目二次分类。 |
-| **可扩展分类引擎** | 内置 10 类中英双语机器人子系统规则（含 DDS/RMW/Nav2/BMS/底盘驱动关键词），支持 `--rules` / `parse_rules_text` 注入厂商自定义硬件规则（如 `livox`/`hikrobot`/`vesc`）。 |
+| **多格式与高精度解析** | 自动剥离 UTF-8 BOM 与 `RCUTILS_COLORIZED_OUTPUT=1` / `ros2 launch` ANSI 彩色转义码；支持 `rcl` 默认格式、`ros2 launch` 进程前缀、`launch.log` 无括号 epoch、带时区偏移与 Python 逗号小数秒的 ISO-8601（`Z`/`±HH:MM`/`±HHMM`）、ROS 2 `/rosout` JSONL（含平铺与标准嵌套 `stamp: {sec, nanosec}`）及 **`ros2 topic echo /rosout` 多文档 YAML 流**（自动识别 `---`、`sec`/`nanosec` 与数值级别 `10..50`）；保留完整纳秒精度（`sub_ms_ns`，CLI `--precise` / `render_markdown_precise` 可选展开纳秒时间线）与 `Int64` 溢出防护；自动挂载堆栈续行并对 `Unknown` 条目二次分类。 |
+| **可扩展分类引擎** | 内置 10 类中英双语机器人子系统规则（含 DDS/RMW/Nav2/BMS/底盘驱动关键词），支持 `--rules` / `parse_rules_text` 注入厂商自定义硬件与优先级规则（自定义规则按行序优先于内置规则生效，可覆盖默认分类）。 |
 | **O(N) 诊断与异常检测** | 哈希索引事件聚合与二分查找恢复耗时；自适应分桶时间趋势（防跨天/1970→2026 时钟跳变 OOM）；全局静默断档 + 单节点静默失联（`NodeDropout`）+ 时钟前/后跳变检测（`ClockAnomaly`）+ 0–100 系统健康评分。 |
 | **根因链与排障建议** | 自动识别 5 类经典机器人故障链（感知→定位/TF→导航、电源→执行器→急停、子系统→急停、通信/DDS→下游子系统、严重故障→静默），每条链路附带针对性现场排障建议。 |
 | **版本对比与 CI 门禁** | `--compare BASELINE.log CANDIDATE.log` 量化版本间健康分变化、新增/恶化/消除故障，输出 `REGRESSION`/`IMPROVED`/`STABLE` 结论；支持 `--fail-on-fatal`(3) / `--fail-on-error`(4) / `--fail-on-regression`(5) 与 Unix `stdin`（`-`）管道。 |
-| **多端输出与 Wasm 工作台** | Markdown / JSON / RFC-4180 CSV / **纯 MoonBit 矢量 SVG 泳道因果图** / 终端摘要五格式输出；`cmd/wasm` 编译为约 126 KB 零宿主导入 `wasm-gc` 模块，驱动 `web/` 在线/离线工作台（实时 SVG 泳道图、4 场景预设一键切换、多文件隔离合并、实时筛选与浏览器端版本回归 Diff）。 |
+| **多端输出与 Wasm 工作台** | Markdown（含 `--precise` 纳秒时间线选项）/ JSON / RFC-4180 CSV / **纯 MoonBit 矢量 SVG 泳道因果图** / 终端摘要五格式输出；`cmd/wasm` 编译为约 129 KB 零宿主导入 `wasm-gc` 模块，驱动 `web/` 在线/离线工作台（实时 SVG 泳道图、4 场景预设一键切换、多文件隔离合并、实时筛选与浏览器端版本回归 Diff）。 |
 
 ## 安装与快速开始
 
@@ -52,6 +52,7 @@ moon build --target native --release cmd/main
 # 1. 运行内置履带机器人合成样例（终端摘要 / Markdown / JSON / CSV / 矢量 SVG 泳道图）
 moon run cmd/main -- --demo --summary
 moon run cmd/main -- examples/sample_ros2.log -o report.md
+moon run cmd/main -- examples/sample_ros2.log --precise -o report_ns.md
 moon run cmd/main -- examples/sample_ros2.log --json -o report.json
 moon run cmd/main -- examples/sample_ros2.log --csv -o faults.csv
 moon run cmd/main -- examples/sample_ros2.log --svg -o timeline.svg
@@ -132,7 +133,7 @@ let csv = @ros2-log-timeline.render_csv(report)
 ├── render.mbt                    # Markdown / JSON / RFC-4180 CSV / 终端摘要渲染
 ├── svg.mbt                       # 纯 MoonBit 矢量 SVG 多节点泳道与因果箭头时间线渲染器
 ├── sample.mbt                    # 内置 4 套机器人场景合成样例与回归对比样例
-├── *_test.mbt / *_wbtest.mbt     # 65 项黑盒/白盒/边界/压力测试 + moon bench 吞吐基准
+├── *_test.mbt / *_wbtest.mbt     # 73 项黑盒/白盒/边界/压力测试 + moon bench 吞吐基准
 ├── cmd/main/                     # 原生 CLI（多文件 / stdin / --svg / --csv / --compare / CI 门禁）
 ├── cmd/wasm/                     # wasm-gc 导出桥接层（零宿主导入、SVG/多文件/筛选/回归对比）
 ├── web/                          # 在线/离线 Wasm 工作台（实时 SVG 泳道图 + 4 预设 + Diff 面板）

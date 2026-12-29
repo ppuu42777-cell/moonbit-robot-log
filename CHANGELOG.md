@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.4.1 (2026-12-29)
+
+### Fixed & Hardened
+- **UTF-8 BOM stripping & empty-file accounting**: Automatically strip leading `\u{FEFF}` BOM across `rcl`, JSONL, `/rosout` YAML auto-detection, and `--rules` files; report `total_lines = 0` cleanly on empty/BOM-only inputs; reject blank `[]` node tokens consistently across all parsers.
+- **ROS 2 `/rosout` JSONL & YAML compliance**: Support standard nested `rcl_interfaces/msg/Log` JSON `"stamp": {"sec": ..., "nanosec": ...}` payloads, UTF-16 JSON `\uXXXX` surrogate-pair emoji escapes, single-pass YAML double-quoted unescaping (preserving `\\n`/`\\t` Windows paths), blank lines inside YAML `msg: |` block scalars, and `Int64` `sec` overflow guards.
+- **Unicode-safe truncation & strict XML 1.0 SVG**: Truncate Markdown/SVG text by Unicode scalar value so emoji surrogate pairs are never split; strip XML-illegal control characters in `xml_escape`; use overflow-safe `Double` scaling and right-edge bar clamping in `svg.mbt`.
+- **Filter isolation, CLI validation & Web UI fixes**: Isolate `clock_anomalies` by node and time window inside `filter_parsed`; guard CLI integer flags against overflow and reject `--from > --to` or `--compare` + `--csv`/`--svg`; allow `0s` merge window in Wasm/Web UI and fix long-span trend bar labels (`fmtBucketLabel`).
+
+### Added
+- **Optional nanosecond Markdown output**: `format_offset_ns`, `render_markdown_precise`, and CLI `--precise` flag to display full 9-digit nanosecond timestamps (`+MM:SS.mmmnnnnnn`) in fault timelines.
+
 ## 0.4.0 (2026-12-27)
 
 ### Added
